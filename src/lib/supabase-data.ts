@@ -511,7 +511,7 @@ export type AdminUserRow = { userId: string; username: string; email: string; ro
 export type AdminRoleRow = { roleKey: AdminRoleKey; name: string; description: string; sortOrder: number }
 export type AdminPermissionRow = { roleKey: AdminRoleKey; roleName: string; permissionKey: string; permissionName: string; groupName: string; description: string; sortOrder: number }
 export type AdminAccess = { roleKey: AdminRoleKey; roleName: string; permissions: string[] }
-export type AdminMediaAssetRow = { id: string; storagePath: string; publicUrl: string; fileName: string; mimeType: string; sizeBytes: number; altText: string; assetType: string; isActive: boolean; createdAt: string }
+export type AdminMediaAssetRow = { id: string; storagePath: string; publicUrl: string; fileName: string; mimeType: string; sizeBytes: number; altText: string; assetType: string; isActive: boolean; createdAt: string; sourceLabel?: string; canManage?: boolean }
 export type AdminStoreLocationRow = { id: string; code: string; name: string; locationType: string; address: string; city: string; sortOrder: number; isActive: boolean }
 export type AdminDeliveryZoneRow = { id: string; name: string; level: string; feeVnd: number; sortOrder: number; isActive: boolean }
 export type AdminChatbotPromptRow = { id: string; prompt: string; language: 'en' | 'vi'; sortOrder: number; isActive: boolean }
@@ -617,7 +617,7 @@ export async function ensureAdminHomepageModuleBooks(limit = 24): Promise<void> 
   const client = supabase
   const [modules, books, links] = await Promise.all([
     client.from('homepage_modules').select('id,slug').eq('is_active', true).order('sort_order', { ascending: true }),
-    client.from('books').select('id,created_at,publication_date,sale_price_vnd,inventory_quantity,reserved_inventory_quantity').eq('status', 'active').eq('is_visible_website', true).order('created_at', { ascending: false }),
+    client.from('books').select('id,created_at,publication_date,sale_price_vnd,inventory_quantity,reserved_inventory_quantity').eq('status', 'active').eq('is_visible_website', true).gt('sale_price_vnd', 0).order('created_at', { ascending: false }),
     client.from('book_homepage_modules').select('book_id,module_id'),
   ])
   const readError = modules.error ?? books.error ?? links.error
@@ -896,19 +896,76 @@ const mapAdminMediaAssetRow = (row: Record<string, unknown>): AdminMediaAssetRow
 
 export async function loadAdminMediaAssets(): Promise<AdminMediaAssetRow[]> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const { data, error } = await supabase.from('site_media_assets').select('id,storage_path,public_url,file_name,mime_type,size_bytes,alt_text,asset_type,is_active,created_at').order('created_at', { ascending: false })
-  if (error) throw error
-  return ((data ?? []) as Array<Record<string, unknown>>).map(mapAdminMediaAssetRow)
+  const [assets, books, bookImages, creators, creatorImages, news, newsBlocks] = await Promise.all([
+    supabase.from('site_media_assets').select('id,storage_path,public_url,file_name,mime_type,size_bytes,alt_text,asset_type,is_active,created_at').order('created_at', { ascending: false }),
+    supabase.from('books').select('id,title,cover_storage_path'),
+    supabase.from('book_images').select('book_id,storage_path,sort_order,is_primary').order('sort_order'),
+    supabase.from('creators').select('id,display_name'),
+    supabase.from('creator_images').select('creator_id,storage_path,sort_order,is_primary').order('sort_order'),
+    supabase.from('news_posts').select('id,title_en,title_vi,image_storage_path'),
+    supabase.from('news_post_blocks').select('id,news_post_id,image_storage_path,image_alt,caption').not('image_storage_path', 'is', null),
+  ])
+  const failed = [assets, books, bookImages, creators, creatorImages, news, newsBlocks].find((result) => result.error)
+  if (failed?.error) throw failed.error
+  const result = ((assets.data ?? []) as Array<Record<string, unknown>>).map((row) => ({ ...mapAdminMediaAssetRow(row), sourceLabel: 'Thư viện media', canManage: true }))
+  const seenPaths = new Set(result.map((row) => row.storagePath))
+  const appendReferencedImage = (pathValue: unknown, id: string, assetType: string, altText: string, sourceLabel: string) => {
+    const storagePath = String(pathValue ?? '').trim()
+    if (!storagePath) return
+    if (seenPaths.has(storagePath)) {
+      const existing = result.find((row) => row.storagePath === storagePath)
+      if (existing) {
+        existing.canManage = false
+        existing.sourceLabel = existing.sourceLabel === 'Thư viện media' ? sourceLabel : `${existing.sourceLabel} · ${sourceLabel}`
+      }
+      return
+    }
+    seenPaths.add(storagePath)
+    const fileName = storagePath.split('/').pop() || storagePath
+    result.push({ id, storagePath, publicUrl: publicMediaUrl(storagePath), fileName, mimeType: 'image/*', sizeBytes: 0, altText, assetType, isActive: true, createdAt: '', sourceLabel, canManage: false })
+  }
+  const bookRows = (books.data ?? []) as Array<Record<string, unknown>>
+  const bookNames = new Map(bookRows.map((row) => [String(row.id), String(row.title ?? 'Sách')]))
+  for (const row of (bookImages.data ?? []) as Array<Record<string, unknown>>) {
+    const bookId = String(row.book_id ?? '')
+    const title = bookNames.get(bookId) ?? 'Sách'
+    appendReferencedImage(row.storage_path, `book-image-${bookId}-${String(row.sort_order ?? 0)}`, 'Bìa / ảnh sách', title, `Sách · ${title}`)
+  }
+  for (const row of bookRows) {
+    const bookId = String(row.id ?? '')
+    appendReferencedImage(row.cover_storage_path, `book-cover-${bookId}`, 'Bìa sách', String(row.title ?? 'Sách'), `Sách · ${String(row.title ?? 'Sách')}`)
+  }
+  const creatorNames = new Map(((creators.data ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), String(row.display_name ?? 'Creator')]))
+  for (const row of (creatorImages.data ?? []) as Array<Record<string, unknown>>) {
+    const creatorId = String(row.creator_id ?? '')
+    const name = creatorNames.get(creatorId) ?? 'Creator'
+    appendReferencedImage(row.storage_path, `creator-image-${creatorId}-${String(row.sort_order ?? 0)}`, 'Ảnh creator', name, `Creator · ${name}`)
+  }
+  const newsRows = (news.data ?? []) as Array<Record<string, unknown>>
+  const newsTitles = new Map(newsRows.map((row) => [String(row.id), String(row.title_vi || row.title_en || 'Bài viết')]))
+  for (const row of newsRows) {
+    const title = newsTitles.get(String(row.id)) ?? 'Bài viết'
+    appendReferencedImage(row.image_storage_path, `news-cover-${String(row.id)}`, 'Ảnh tin tức', title, `Tin tức · ${title}`)
+  }
+  for (const row of (newsBlocks.data ?? []) as Array<Record<string, unknown>>) {
+    const postId = String(row.news_post_id ?? '')
+    const title = newsTitles.get(postId) ?? String(row.caption ?? 'Ảnh nội dung')
+    appendReferencedImage(row.image_storage_path, `news-block-${String(row.id)}`, 'Ảnh nội dung', String(row.image_alt || row.caption || title), `Tin tức · ${title}`)
+  }
+  return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export async function createAdminMediaAsset(file: File, assetType: string, altText: string): Promise<AdminMediaAssetRow> {
+export async function createAdminMediaAsset(file: File, assetType: string, altText: string, requestedFileName = file.name): Promise<AdminMediaAssetRow> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'asset'
-  const storagePath = `media/${Date.now()}-${safeName}`
+  const requestedParts = requestedFileName.trim().split('.')
+  const extension = requestedParts.length > 1 ? requestedParts.pop() : file.name.split('.').pop()
+  const baseName = requestedParts.join('.').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, (letter) => letter === 'Đ' ? 'D' : 'd').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 100) || 'media'
+  const safeName = `${baseName}${extension ? `.${extension.toLowerCase().replace(/[^a-z0-9]/g, '')}` : ''}`
+  const storagePath = `media/${safeName}`
   const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: file.type, upsert: false })
   if (upload.error) throw upload.error
   const publicUrl = supabase.storage.from('site-media').getPublicUrl(storagePath).data.publicUrl
-  const { data, error } = await supabase.from('site_media_assets').insert({ storage_path: storagePath, public_url: publicUrl, file_name: file.name, mime_type: file.type, size_bytes: file.size, alt_text: altText.trim() || null, asset_type: assetType.trim() || 'other', is_active: true }).select('id,storage_path,public_url,file_name,mime_type,size_bytes,alt_text,asset_type,is_active,created_at').single()
+  const { data, error } = await supabase.from('site_media_assets').insert({ storage_path: storagePath, public_url: publicUrl, file_name: safeName, mime_type: file.type, size_bytes: file.size, alt_text: altText.trim() || null, asset_type: assetType.trim() || 'other', is_active: true }).select('id,storage_path,public_url,file_name,mime_type,size_bytes,alt_text,asset_type,is_active,created_at').single()
   if (error) {
     await supabase.storage.from('site-media').remove([storagePath])
     throw error
@@ -1326,6 +1383,7 @@ export async function loadMyTransactions(): Promise<AccountTransactionRow[]> {
 
 export async function createAdminBook(input: AdminBookInput, coverFiles: File[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<string> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  if (!Number.isFinite(input.salePriceVnd) || input.salePriceVnd <= 0) throw new Error('Giá bán phải lớn hơn 0₫.')
   onProgress?.({ stage: 'validating', percent: 5, message: 'Đang kiểm tra tác giả, danh mục và mô-đun đã chọn…' })
   const requestedCreatorNames = [...new Set([...(input.authors ?? []), ...(input.translators ?? []), ...(input.illustrators ?? [])].map((value) => value.trim()).filter(Boolean))]
   const requestedTaxonomyInputs: Array<{ kind: string; names: string[] }> = [
@@ -1494,6 +1552,7 @@ export async function deleteAdminBooksByPublisher(publisherName: string): Promis
 
 export async function updateAdminBook(id: string, input: AdminBookInput, coverFiles: File[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<void> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  if (!Number.isFinite(input.salePriceVnd) || input.salePriceVnd <= 0) throw new Error('Giá bán phải lớn hơn 0₫.')
   onProgress?.({ stage: 'validating', percent: 5, message: 'Đang kiểm tra bản ghi sách hiện tại…' })
   const existing = await supabase.from('books').select('cover_storage_path,sample_pdf_storage_path').eq('id', id).single()
   if (existing.error) throw existing.error
@@ -1640,7 +1699,7 @@ export function getCachedPublicCatalogProducts(): PublicCatalogProduct[] | null 
   try {
     const cached = JSON.parse(window.localStorage.getItem(publicCatalogCacheKey) ?? 'null')
     if (!Array.isArray(cached) || cached.length === 0) return null
-    return (cached as PublicCatalogProduct[]).map((product) => ({
+    return (cached as PublicCatalogProduct[]).filter((product) => Number(String(product.price ?? '').replace(/[^0-9]/g, '')) > 0).map((product) => ({
       ...product,
       image: publicBookImageUrl(String(product.image ?? ''), product.isbn),
       gallery: (product.gallery ?? []).filter((image) => coverPathMatchesIsbn(String(image), product.isbn)).map((image) => publicMediaUrl(String(image))),
@@ -1662,7 +1721,7 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
   if (!includeHidden && publicCatalogPromise) return publicCatalogPromise
   const loadPromise = (async () => {
     let booksQuery = supabase.from('books').select('id,isbn,title,slug,description_html,description_html_vi,cover_price_usd,sale_price_vnd,compare_price_vnd,page_count,book_size,publication_date,weight,inventory_quantity,reserved_inventory_quantity,cover_storage_path,is_visible_website,status,sample_pdf_storage_path,sample_pdf_page_count,sample_pdf_enabled,sample_file_type').order('created_at', { ascending: false })
-    if (!includeHidden) booksQuery = booksQuery.eq('status', 'active').eq('is_visible_website', true)
+    if (!includeHidden) booksQuery = booksQuery.eq('status', 'active').eq('is_visible_website', true).gt('sale_price_vnd', 0)
     const books = await booksQuery
     const error = books.error
     if (error) throw error
@@ -2211,19 +2270,33 @@ export async function loadRemoteCart(): Promise<RemoteCartItem[] | null> {
 }
 
 export async function saveRemoteCartItem(bookId: string, quantity: number, unitPriceVnd = 0): Promise<void> {
-  if (!supabase) throw new Error('Giỏ hàng thật chưa kết nối Supabase.')
-  const { data: session, error: sessionError } = await supabase.auth.getSession()
+  const client = supabase
+  if (!client) throw new Error('Giỏ hàng thật chưa kết nối Supabase.')
+  const { data: session, error: sessionError } = await client.auth.getSession()
   if (sessionError) throw sessionError
   const userId = session.session?.user?.id
   if (!userId) throw new Error('Vui lòng đăng nhập để đồng bộ giỏ hàng.')
-  const { data: cart, error: cartError } = await supabase.from('carts').upsert({ user_id: userId }, { onConflict: 'user_id' }).select('id').single()
+  const findCart = () => client.from('carts').select('id').eq('user_id', userId).maybeSingle()
+  let { data: cart, error: cartError } = await findCart()
   if (cartError) throw cartError
+  if (!cart) {
+    const created = await client.from('carts').insert({ user_id: userId }).select('id').single()
+    if (created.error?.code === '23505') {
+      const existing = await findCart()
+      if (existing.error) throw existing.error
+      cart = existing.data
+    } else {
+      if (created.error) throw created.error
+      cart = created.data
+    }
+  }
+  if (!cart) throw new Error('Không tạo hoặc tìm thấy giỏ hàng trên Supabase.')
   if (quantity <= 0) {
-    const { error } = await supabase.from('cart_items').delete().eq('cart_id', cart.id).eq('book_id', bookId)
+    const { error } = await client.from('cart_items').delete().eq('cart_id', cart.id).eq('book_id', bookId)
     if (error) throw error
     return
   }
-  const { error } = await supabase.from('cart_items').upsert({ cart_id: cart.id, book_id: bookId, quantity, unit_price_vnd: Math.max(0, Math.round(unitPriceVnd)) }, { onConflict: 'cart_id,book_id' })
+  const { error } = await client.from('cart_items').upsert({ cart_id: cart.id, book_id: bookId, quantity, unit_price_vnd: Math.max(0, Math.round(unitPriceVnd)) }, { onConflict: 'cart_id,book_id' })
   if (error) throw error
 }
 
