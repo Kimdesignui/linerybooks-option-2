@@ -15,6 +15,7 @@ export type PublicCatalogProduct = {
   title: string
   image: string
   gallery: string[]
+  galleryStoragePaths: string[]
   author: string
   translators: string[]
   illustrators: string[]
@@ -29,10 +30,6 @@ export type PublicCatalogProduct = {
   reservedInventoryQuantity: number
   moduleSlugs: string[]
   moduleSortOrders?: Record<string, number>
-  samplePdfUrl?: string
-  samplePdfPageCount?: number
-  sampleFileType?: 'pdf' | 'epub'
-  samplePdfEnabled?: boolean
   description: string
   descriptionVi?: string
   coverPriceUsd: number | null
@@ -291,6 +288,7 @@ export type AdminSidebarMenuItemRow = {
 
 export type AdminPromotionRow = {
   id: string
+  promotionType: 'systemwide' | 'product'
   code: string
   name: string
   description: string
@@ -302,6 +300,7 @@ export type AdminPromotionRow = {
   usageLimit: number | null
   usageCount: number
   isActive: boolean
+  productCount: number
 }
 
 export type AccountOrderItemRow = {
@@ -371,12 +370,12 @@ export type AdminBookInput = {
   imprints?: string[]
   languages?: string[]
   homepageModules?: string[]
-  sampleFile?: File | null
-  samplePageCount?: number | null
 }
 
+export type AdminBookCoverAsset = { file: File } | { storagePath: string }
+
 export type AdminBookSaveProgress = {
-  stage: 'validating' | 'uploading-sample' | 'uploading-covers' | 'creating-book' | 'linking-data' | 'finishing'
+  stage: 'validating' | 'uploading-covers' | 'creating-book' | 'linking-data' | 'finishing'
   percent: number
   message: string
 }
@@ -504,7 +503,8 @@ export async function ensureAdminBookImportDependencies(inputs: AdminBookInput[]
 export type AdminTaxonomyKind = 'category' | 'topic' | 'format' | 'line' | 'genre' | 'publisher' | 'imprint' | 'language'
 export type AdminTaxonomyRow = { id: string; name: string; slug: string; kind: AdminTaxonomyKind; parentId: string | null; sortOrder: number; isActive: boolean }
 export type AdminHomepageModuleRow = { id: string; name: string; slug: string; sortOrder: number; isActive: boolean; bookCount: number }
-export type AdminPaymentMethodRow = { id: string; code: string; name: string; description: string; provider: string; logoStoragePath: string; sortOrder: number; isActive: boolean }
+export type PaymentMethodConfig = { bankBin?: string; bankName?: string; accountNumber?: string; accountName?: string; qrMode?: 'dynamic' | 'uploaded'; qrImageUrl?: string; transferNotePrefix?: string; walletAccount?: string; merchantId?: string; paymentUrl?: string; instructions?: string }
+export type AdminPaymentMethodRow = { id: string; code: string; name: string; description: string; provider: string; logoStoragePath: string; sortOrder: number; isActive: boolean; configJson: PaymentMethodConfig }
 export type AdminSiteSettingRow = { id: string; settingKey: string; language: 'en' | 'vi' | 'all'; valueJson: Record<string, unknown>; isPublic: boolean; updatedAt: string }
 export type AdminRoleKey = 'super_admin' | 'system_admin' | 'sales_staff' | 'editor'
 export type AdminUserRow = { userId: string; username: string; email: string; role: AdminRoleKey; roleName: string; createdAt: string }
@@ -560,15 +560,21 @@ export async function deleteAdminTaxonomyTerm(id: string): Promise<void> {
   if (error) throw error
 }
 
-export type AdminBookTag = { id: string; name: string; slug: string; isActive: boolean }
+export type AdminBookTag = { id: string; name: string; slug: string; isActive: boolean; bookCount: number }
 
-const mapAdminBookTag = (row: Record<string, unknown>): AdminBookTag => ({ id: String(row.id), name: String(row.name ?? ''), slug: String(row.slug ?? ''), isActive: Boolean(row.is_active) })
+const mapAdminBookTag = (row: Record<string, unknown>, bookCount = 0): AdminBookTag => ({ id: String(row.id), name: String(row.name ?? ''), slug: String(row.slug ?? ''), isActive: Boolean(row.is_active), bookCount })
 
 export async function loadAdminBookTags(): Promise<AdminBookTag[]> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   const { data, error } = await supabase.from('book_tags').select('id,name,slug,is_active').order('name', { ascending: true })
   if (error) throw error
-  return ((data ?? []) as Array<Record<string, unknown>>).map(mapAdminBookTag)
+  const tags = (data ?? []) as Array<Record<string, unknown>>
+  if (!tags.length) return []
+  const { data: links, error: linksError } = await supabase.from('book_tag_links').select('tag_id')
+  if (linksError) throw linksError
+  const counts = new Map<string, number>()
+  for (const link of (links ?? []) as Array<{ tag_id: string }>) counts.set(String(link.tag_id), (counts.get(String(link.tag_id)) ?? 0) + 1)
+  return tags.map((tag) => mapAdminBookTag(tag, counts.get(String(tag.id)) ?? 0))
 }
 
 export async function createAdminBookTag(nameInput: string): Promise<AdminBookTag> {
@@ -709,25 +715,34 @@ const mapAdminPaymentMethodRow = (row: Record<string, unknown>): AdminPaymentMet
   logoStoragePath: String(row.logo_storage_path ?? ''),
   sortOrder: Number(row.sort_order ?? 0),
   isActive: Boolean(row.is_active),
+  configJson: (row.config_json && typeof row.config_json === 'object' ? row.config_json : {}) as PaymentMethodConfig,
 })
+
+export async function loadPublicBankTransferConfig(): Promise<PaymentMethodConfig | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.from('payment_methods').select('config_json').eq('code', 'bank-transfer').eq('is_active', true).maybeSingle()
+  if (error) throw error
+  const config = data?.config_json
+  return config && typeof config === 'object' ? config as PaymentMethodConfig : null
+}
 
 export async function loadAdminPaymentMethods(): Promise<AdminPaymentMethodRow[]> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const { data, error } = await supabase.from('payment_methods').select('id,code,name,description,provider,logo_storage_path,sort_order,is_active').order('sort_order', { ascending: true }).order('name', { ascending: true })
+  const { data, error } = await supabase.from('payment_methods').select('id,code,name,description,provider,logo_storage_path,sort_order,is_active,config_json').order('sort_order', { ascending: true }).order('name', { ascending: true })
   if (error) throw error
   return ((data ?? []) as Array<Record<string, unknown>>).map(mapAdminPaymentMethodRow)
 }
 
-export async function createAdminPaymentMethod(input: { code: string; name: string; description?: string; provider?: string; sortOrder?: number; isActive?: boolean }): Promise<AdminPaymentMethodRow> {
+export async function createAdminPaymentMethod(input: { code: string; name: string; description?: string; provider?: string; sortOrder?: number; isActive?: boolean; configJson?: PaymentMethodConfig }): Promise<AdminPaymentMethodRow> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const { data, error } = await supabase.from('payment_methods').insert({ code: input.code.trim().toLowerCase(), name: input.name.trim(), description: input.description?.trim() || null, provider: input.provider?.trim() || null, sort_order: input.sortOrder ?? 0, is_active: input.isActive ?? false }).select('id,code,name,description,provider,logo_storage_path,sort_order,is_active').single()
+  const { data, error } = await supabase.from('payment_methods').insert({ code: input.code.trim().toLowerCase(), name: input.name.trim(), description: input.description?.trim() || null, provider: input.provider?.trim() || null, sort_order: input.sortOrder ?? 0, is_active: input.isActive ?? false, config_json: input.configJson ?? {} }).select('id,code,name,description,provider,logo_storage_path,sort_order,is_active,config_json').single()
   if (error) throw error
   return mapAdminPaymentMethodRow(data as Record<string, unknown>)
 }
 
-export async function updateAdminPaymentMethod(id: string, input: { name?: string; description?: string; provider?: string; sortOrder?: number; isActive?: boolean }): Promise<void> {
+export async function updateAdminPaymentMethod(id: string, input: { name?: string; description?: string; provider?: string; sortOrder?: number; isActive?: boolean; configJson?: PaymentMethodConfig }): Promise<void> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const { error } = await supabase.from('payment_methods').update({ ...(input.name === undefined ? {} : { name: input.name.trim() }), ...(input.description === undefined ? {} : { description: input.description.trim() || null }), ...(input.provider === undefined ? {} : { provider: input.provider.trim() || null }), ...(input.sortOrder === undefined ? {} : { sort_order: input.sortOrder }), ...(input.isActive === undefined ? {} : { is_active: input.isActive }) }).eq('id', id)
+  const { error } = await supabase.from('payment_methods').update({ ...(input.name === undefined ? {} : { name: input.name.trim() }), ...(input.description === undefined ? {} : { description: input.description.trim() || null }), ...(input.provider === undefined ? {} : { provider: input.provider.trim() || null }), ...(input.sortOrder === undefined ? {} : { sort_order: input.sortOrder }), ...(input.isActive === undefined ? {} : { is_active: input.isActive }), ...(input.configJson === undefined ? {} : { config_json: input.configJson }) }).eq('id', id)
   if (error) throw error
 }
 
@@ -1241,6 +1256,7 @@ export async function deleteAdminSidebarMenuItem(id: string): Promise<void> {
 
 const mapPromotionRow = (row: Record<string, unknown>): AdminPromotionRow => ({
   id: String(row.id),
+  promotionType: row.promotion_type === 'product' ? 'product' : 'systemwide',
   code: String(row.code ?? ''),
   name: String(row.name ?? ''),
   description: String(row.description ?? ''),
@@ -1252,16 +1268,22 @@ const mapPromotionRow = (row: Record<string, unknown>): AdminPromotionRow => ({
   usageLimit: row.usage_limit == null ? null : Number(row.usage_limit),
   usageCount: Number(row.usage_count ?? 0),
   isActive: Boolean(row.is_active),
+  productCount: Number(row.product_count ?? 0),
 })
 
 export async function loadAdminPromotions(): Promise<AdminPromotionRow[]> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
-  const { data, error } = await supabase.from('promotions').select('id,code,name,description,discount_type,discount_value,minimum_order_value,starts_at,ends_at,usage_limit,usage_count,is_active').order('created_at', { ascending: false })
-  if (error) throw error
-  return ((data ?? []) as Array<Record<string, unknown>>).map(mapPromotionRow)
+  const current = await supabase.from('promotions').select('id,code,name,description,discount_type,discount_value,minimum_order_value,starts_at,ends_at,usage_limit,usage_count,is_active,promotion_type,promotion_products(book_id)').order('created_at', { ascending: false })
+  if (!current.error) return ((current.data ?? []) as Array<Record<string, unknown>>).map((row) => mapPromotionRow({ ...row, product_count: Array.isArray(row.promotion_products) ? row.promotion_products.length : 0 }))
+  // Keep the existing voucher list usable until the product-promotion migration
+  // has been applied to the connected Supabase project.
+  const legacy = await supabase.from('promotions').select('id,code,name,description,discount_type,discount_value,minimum_order_value,starts_at,ends_at,usage_limit,usage_count,is_active').order('created_at', { ascending: false })
+  if (legacy.error) throw current.error
+  return ((legacy.data ?? []) as Array<Record<string, unknown>>).map(mapPromotionRow)
 }
 
 export type AdminPromotionInput = {
+  promotionType: 'systemwide' | 'product'
   code: string
   name: string
   description?: string
@@ -1277,7 +1299,7 @@ export type AdminPromotionInput = {
 export async function createAdminPromotion(input: AdminPromotionInput): Promise<AdminPromotionRow> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   const { data, error } = await supabase.from('promotions').insert({
-    code: input.code.trim().toUpperCase(),
+    code: input.promotionType === 'systemwide' ? input.code.trim().toUpperCase() : null,
     name: input.name.trim(),
     description: input.description?.trim() || null,
     discount_type: input.discountType,
@@ -1287,15 +1309,31 @@ export async function createAdminPromotion(input: AdminPromotionInput): Promise<
     ends_at: input.endsAt || null,
     usage_limit: input.usageLimit ?? null,
     is_active: input.isActive,
-  }).select('id,code,name,description,discount_type,discount_value,minimum_order_value,starts_at,ends_at,usage_limit,usage_count,is_active').single()
+    promotion_type: input.promotionType,
+  }).select('id,code,name,description,discount_type,discount_value,minimum_order_value,starts_at,ends_at,usage_limit,usage_count,is_active,promotion_type').single()
   if (error) throw error
   return mapPromotionRow(data as Record<string, unknown>)
+}
+
+export async function loadAdminPromotionProductIds(promotionId: string): Promise<string[]> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.from('promotion_products').select('book_id').eq('promotion_id', promotionId)
+  if (error) throw error
+  return ((data ?? []) as Array<{ book_id: string }>).map((row) => row.book_id)
+}
+
+export async function saveAdminPromotionProducts(promotionId: string, bookIds: string[]): Promise<void> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { error } = await supabase.rpc('admin_set_promotion_products', { p_promotion_id: promotionId, p_book_ids: [...new Set(bookIds)] })
+  if (error) throw error
+  invalidateCatalogCaches()
 }
 
 export async function updateAdminPromotionStatus(id: string, isActive: boolean): Promise<void> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   const { error } = await supabase.from('promotions').update({ is_active: isActive, updated_at: new Date().toISOString() }).eq('id', id)
   if (error) throw error
+  invalidateCatalogCaches()
 }
 
 export async function loadMyOrders(): Promise<AccountOrderRow[]> {
@@ -1381,7 +1419,7 @@ export async function loadMyTransactions(): Promise<AccountTransactionRow[]> {
   })
 }
 
-export async function createAdminBook(input: AdminBookInput, coverFiles: File[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<string> {
+export async function createAdminBook(input: AdminBookInput, coverAssets: AdminBookCoverAsset[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<string> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   if (!Number.isFinite(input.salePriceVnd) || input.salePriceVnd <= 0) throw new Error('Giá bán phải lớn hơn 0₫.')
   onProgress?.({ stage: 'validating', percent: 5, message: 'Đang kiểm tra tác giả, danh mục và mô-đun đã chọn…' })
@@ -1415,20 +1453,14 @@ export async function createAdminBook(input: AdminBookInput, coverFiles: File[] 
   const missingTags = requestedTagNames.filter((name) => !existingTags.has(name))
   if (missingTags.length) throw new Error(`Không tìm thấy tag trong Supabase: ${missingTags.join(', ')}.`)
   onProgress?.({ stage: 'validating', percent: 20, message: 'Dữ liệu hợp lệ, chuẩn bị tải tệp…' })
-  const sampleFile = input.sampleFile ?? null
-  if (sampleFile && !(/application\/pdf/i.test(sampleFile.type) || /\.pdf$/i.test(sampleFile.name) || /application\/epub\+zip/i.test(sampleFile.type) || /\.epub$/i.test(sampleFile.name))) throw new Error('File đọc thử phải là PDF hoặc EPUB.')
-  const sampleStoragePath = sampleFile ? `books/${crypto.randomUUID()}-${sampleFile.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}` : null
-  if (sampleFile && sampleStoragePath) {
-    onProgress?.({ stage: 'uploading-sample', percent: 28, message: `Đang tải file đọc thử ${sampleFile.name}…` })
-    const { error } = await supabase.storage.from('book-samples').upload(sampleStoragePath, sampleFile, { contentType: sampleFile.type || (sampleFile.name.toLowerCase().endsWith('.epub') ? 'application/epub+zip' : 'application/pdf'), upsert: false })
-    if (error) throw bookSaveError('Không tải được file đọc thử lên Storage', error)
-  }
   const uploadedPaths: string[] = []
   const normalizedBookIsbn = input.isbn.replace(/\D/g, '')
-  if (coverFiles.length) onProgress?.({ stage: 'uploading-covers', percent: 38, message: `Đang tải ${coverFiles.length} ảnh bìa…` })
-  const uploadedCoverPaths: string[] = []
+  const coverPaths: string[] = []
+  if (coverAssets.length) onProgress?.({ stage: 'uploading-covers', percent: 38, message: `Đang tải ${coverAssets.length} ảnh bìa…` })
   try {
-    for (const file of coverFiles) {
+    for (const asset of coverAssets) {
+      if (!('file' in asset)) { coverPaths.push(asset.storagePath); continue }
+      const file = asset.file
       const isbnHints = [...file.name.matchAll(/(?:^|[^0-9])(97\d{11})(?:[^0-9]|$)/g)].map((match) => match[1])
       const conflictingIsbn = isbnHints.find((isbnHint) => normalizedBookIsbn && isbnHint !== normalizedBookIsbn)
       if (conflictingIsbn) throw new Error(`Ảnh bìa "${file.name}" mang ISBN ${conflictingIsbn}, không khớp ISBN sách ${normalizedBookIsbn}. Vui lòng chọn đúng ảnh.`)
@@ -1438,18 +1470,16 @@ export async function createAdminBook(input: AdminBookInput, coverFiles: File[] 
       const storagePath = `books/${crypto.randomUUID()}-${safeName}`
       const { error } = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: bookCoverContentType(file), upsert: false })
       if (error) throw bookSaveError(`Không tải được ảnh bìa "${file.name}" lên Storage`, error)
-      uploadedCoverPaths.push(storagePath)
+      coverPaths.push(storagePath)
+      uploadedPaths.push(storagePath)
     }
   } catch (error) {
-    if (sampleStoragePath) await supabase.storage.from('book-samples').remove([sampleStoragePath])
-    if (uploadedCoverPaths.length) await supabase.storage.from('site-media').remove(uploadedCoverPaths)
+    if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths)
     throw error
   }
-  uploadedPaths.push(...uploadedCoverPaths)
   onProgress?.({ stage: 'creating-book', percent: 62, message: 'Đang tạo bản ghi sách…' })
-  const { data: book, error: bookError } = await supabase.from('books').insert({ isbn: input.isbn.trim() || null, title: input.title.trim(), slug: input.slug.trim(), path: `/books/${input.slug.trim()}`, description_html: input.descriptionHtml?.trim() || null, description_html_vi: input.descriptionViHtml?.trim() || null, cover_price_usd: input.coverPriceUsd ?? null, sale_price_vnd: input.salePriceVnd, compare_price_vnd: input.comparePriceVnd ?? null, page_count: input.pageCount ?? null, book_size: input.bookSize?.trim() || null, publication_date: input.publicationDate || null, weight: input.weight?.trim() || null, cover_storage_path: uploadedPaths[0] ?? null, sample_pdf_storage_path: sampleStoragePath, sample_pdf_page_count: sampleFile ? input.samplePageCount ?? null : null, sample_pdf_enabled: Boolean(sampleStoragePath), sample_file_type: sampleFile && (/\.epub$/i.test(sampleFile.name) || /epub/i.test(sampleFile.type)) ? 'epub' : 'pdf', status: input.isVisibleWebsite ? 'active' : 'draft', is_visible_website: input.isVisibleWebsite, inventory_quantity: input.inventoryQuantity ?? 0 }).select('id').single()
+  const { data: book, error: bookError } = await supabase.from('books').insert({ isbn: input.isbn.trim() || null, title: input.title.trim(), slug: input.slug.trim(), path: `/books/${input.slug.trim()}`, description_html: input.descriptionHtml?.trim() || null, description_html_vi: input.descriptionViHtml?.trim() || null, cover_price_usd: input.coverPriceUsd ?? null, sale_price_vnd: input.salePriceVnd, compare_price_vnd: input.comparePriceVnd ?? null, page_count: input.pageCount ?? null, book_size: input.bookSize?.trim() || null, publication_date: input.publicationDate || null, weight: input.weight?.trim() || null, cover_storage_path: coverPaths[0] ?? null, status: input.isVisibleWebsite ? 'active' : 'draft', is_visible_website: input.isVisibleWebsite, inventory_quantity: input.inventoryQuantity ?? 0 }).select('id').single()
   if (bookError) {
-    if (sampleStoragePath) await supabase.storage.from('book-samples').remove([sampleStoragePath])
     if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths)
     throw bookSaveError('Không lưu được thông tin sách', bookError)
   }
@@ -1457,11 +1487,10 @@ export async function createAdminBook(input: AdminBookInput, coverFiles: File[] 
   const client = supabase
   const rollbackBook = async () => {
     await client.from('books').delete().eq('id', bookId)
-    if (sampleStoragePath) await client.storage.from('book-samples').remove([sampleStoragePath])
     if (uploadedPaths.length) await client.storage.from('site-media').remove(uploadedPaths)
   }
-  if (uploadedPaths.length) {
-    const { error } = await supabase.from('book_images').insert(uploadedPaths.map((storagePath, index) => ({ book_id: bookId, storage_path: storagePath, sort_order: index, is_primary: index === 0 })))
+  if (coverPaths.length) {
+    const { error } = await supabase.from('book_images').insert(coverPaths.map((storagePath, index) => ({ book_id: bookId, storage_path: storagePath, sort_order: index, is_primary: index === 0 })))
     if (error) { await rollbackBook(); throw bookSaveError('Không lưu được liên kết ảnh bìa', error) }
   }
   onProgress?.({ stage: 'linking-data', percent: 76, message: 'Đang liên kết tác giả và phân loại…' })
@@ -1550,50 +1579,51 @@ export async function deleteAdminBooksByPublisher(publisherName: string): Promis
   return bookIds.length
 }
 
-export async function updateAdminBook(id: string, input: AdminBookInput, coverFiles: File[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<void> {
+export async function updateAdminBook(id: string, input: AdminBookInput, coverAssets: AdminBookCoverAsset[] = [], onProgress?: (progress: AdminBookSaveProgress) => void): Promise<void> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   if (!Number.isFinite(input.salePriceVnd) || input.salePriceVnd <= 0) throw new Error('Giá bán phải lớn hơn 0₫.')
   onProgress?.({ stage: 'validating', percent: 5, message: 'Đang kiểm tra bản ghi sách hiện tại…' })
-  const existing = await supabase.from('books').select('cover_storage_path,sample_pdf_storage_path').eq('id', id).single()
+  const existing = await supabase.from('books').select('cover_storage_path').eq('id', id).single()
   if (existing.error) throw existing.error
+  if (coverAssets.some((asset) => 'file' in asset)) onProgress?.({ stage: 'uploading-covers', percent: 38, message: 'Đang tải ảnh bìa mới…' })
   const uploadedPaths: string[] = []
-  const sampleStoragePath = input.sampleFile ? `books/${crypto.randomUUID()}-${input.sampleFile.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}` : null
-  if (input.sampleFile && sampleStoragePath) {
-    onProgress?.({ stage: 'uploading-sample', percent: 28, message: `Đang tải file đọc thử ${input.sampleFile.name}…` })
-    const upload = await supabase.storage.from('book-samples').upload(sampleStoragePath, input.sampleFile, { contentType: input.sampleFile.type || (input.sampleFile.name.toLowerCase().endsWith('.epub') ? 'application/epub+zip' : 'application/pdf'), upsert: false })
-    if (upload.error) throw bookSaveError('Không tải được file đọc thử lên Storage', upload.error)
-  }
-  if (coverFiles.length) onProgress?.({ stage: 'uploading-covers', percent: 38, message: `Đang tải ${coverFiles.length} ảnh bìa mới…` })
-  const uploadedCoverPaths: string[] = []
+  const coverPaths: string[] = []
+  const normalizedBookIsbn = input.isbn.replace(/\D/g, '')
   try {
-    for (const file of coverFiles) {
+    for (const asset of coverAssets) {
+      if (!('file' in asset)) { coverPaths.push(asset.storagePath); continue }
+      const file = asset.file
+      const isbnHints = [...file.name.matchAll(/(?:^|[^0-9])(97\d{11})(?:[^0-9]|$)/g)].map((match) => match[1])
+      const conflictingIsbn = isbnHints.find((isbnHint) => normalizedBookIsbn && isbnHint !== normalizedBookIsbn)
+      if (conflictingIsbn) throw new Error(`Ảnh bìa "${file.name}" mang ISBN ${conflictingIsbn}, không khớp ISBN sách ${normalizedBookIsbn}. Vui lòng chọn đúng ảnh.`)
       if (file.size > 5 * 1024 * 1024) throw new Error(`Ảnh bìa "${file.name}" vượt quá 5MB.`)
       if (!(/image\/(png|jpe?g|webp)/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))) throw new Error(`Ảnh bìa "${file.name}" phải là PNG, JPG, JPEG hoặc WebP.`)
       const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-') || 'cover'
       const storagePath = `books/${crypto.randomUUID()}-${safeName}`
       const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: bookCoverContentType(file), upsert: false })
       if (upload.error) throw bookSaveError(`Không tải được ảnh bìa "${file.name}" lên Storage`, upload.error)
-      uploadedCoverPaths.push(storagePath)
+      uploadedPaths.push(storagePath)
+      coverPaths.push(storagePath)
     }
   } catch (error) {
-    if (sampleStoragePath) await supabase.storage.from('book-samples').remove([sampleStoragePath])
-    if (uploadedCoverPaths.length) await supabase.storage.from('site-media').remove(uploadedCoverPaths)
+    if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths)
     throw error
   }
-  uploadedPaths.push(...uploadedCoverPaths)
   onProgress?.({ stage: 'creating-book', percent: 62, message: 'Đang cập nhật thông tin sách…' })
-  const { error: bookError } = await supabase.from('books').update({ isbn: input.isbn.trim() || null, title: input.title.trim(), slug: input.slug.trim(), path: `/books/${input.slug.trim()}`, description_html: input.descriptionHtml?.trim() || null, description_html_vi: input.descriptionViHtml?.trim() || null, cover_price_usd: input.coverPriceUsd ?? null, sale_price_vnd: input.salePriceVnd, compare_price_vnd: input.comparePriceVnd ?? null, page_count: input.pageCount ?? null, book_size: input.bookSize?.trim() || null, publication_date: input.publicationDate || null, weight: input.weight?.trim() || null, ...(uploadedPaths.length ? { cover_storage_path: uploadedPaths[0] } : {}), ...(sampleStoragePath ? { sample_pdf_storage_path: sampleStoragePath, sample_pdf_page_count: input.samplePageCount ?? null, sample_pdf_enabled: true, sample_file_type: /epub/i.test(input.sampleFile?.type ?? '') || /\.epub$/i.test(input.sampleFile?.name ?? '') ? 'epub' : 'pdf' } : {}), status: input.isVisibleWebsite ? 'active' : 'draft', is_visible_website: input.isVisibleWebsite }).eq('id', id)
-  if (bookError) throw bookSaveError('Không lưu được thông tin sách', bookError)
-  if (uploadedPaths.length) {
-    const oldImages = await supabase.from('book_images').select('storage_path').eq('book_id', id)
-    if (oldImages.error) throw bookSaveError('Không đọc được ảnh bìa hiện tại', oldImages.error)
-    const removeLinks = await supabase.from('book_images').delete().eq('book_id', id)
-    if (removeLinks.error) throw bookSaveError('Không gỡ được liên kết ảnh bìa cũ', removeLinks.error)
-    const insertImages = await supabase.from('book_images').insert(uploadedPaths.map((storagePath, index) => ({ book_id: id, storage_path: storagePath, sort_order: index, is_primary: index === 0 })))
+  const oldImages = await supabase.from('book_images').select('storage_path').eq('book_id', id)
+  if (oldImages.error) { if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths); throw bookSaveError('Không đọc được ảnh bìa hiện tại', oldImages.error) }
+  const oldPaths = ((oldImages.data ?? []) as Array<{ storage_path?: string }>).map((row) => row.storage_path).filter((path): path is string => Boolean(path))
+  const { error: bookError } = await supabase.from('books').update({ isbn: input.isbn.trim() || null, title: input.title.trim(), slug: input.slug.trim(), path: `/books/${input.slug.trim()}`, description_html: input.descriptionHtml?.trim() || null, description_html_vi: input.descriptionViHtml?.trim() || null, cover_price_usd: input.coverPriceUsd ?? null, sale_price_vnd: input.salePriceVnd, compare_price_vnd: input.comparePriceVnd ?? null, page_count: input.pageCount ?? null, book_size: input.bookSize?.trim() || null, publication_date: input.publicationDate || null, weight: input.weight?.trim() || null, cover_storage_path: coverPaths[0] ?? null, status: input.isVisibleWebsite ? 'active' : 'draft', is_visible_website: input.isVisibleWebsite }).eq('id', id)
+  if (bookError) { if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths); throw bookSaveError('Không lưu được thông tin sách', bookError) }
+  const removeLinks = await supabase.from('book_images').delete().eq('book_id', id)
+  if (removeLinks.error) throw bookSaveError('Không gỡ được liên kết ảnh bìa cũ', removeLinks.error)
+  if (coverPaths.length) {
+    const insertImages = await supabase.from('book_images').insert(coverPaths.map((storagePath, index) => ({ book_id: id, storage_path: storagePath, sort_order: index, is_primary: index === 0 })))
     if (insertImages.error) throw bookSaveError('Không lưu được liên kết ảnh bìa mới', insertImages.error)
-    const oldPaths = ((oldImages.data ?? []) as Array<{ storage_path?: string }>).map((row) => row.storage_path).filter((path): path is string => Boolean(path))
-    if (oldPaths.length) await supabase.storage.from('site-media').remove(oldPaths)
   }
+  const retainedPaths = new Set(coverPaths)
+  const removedPaths = oldPaths.filter((path) => !retainedPaths.has(path))
+  if (removedPaths.length) await supabase.storage.from('site-media').remove(removedPaths)
   onProgress?.({ stage: 'linking-data', percent: 76, message: 'Đang đồng bộ tác giả và phân loại…' })
   const creatorNames = [...new Set([...(input.authors ?? []), ...(input.translators ?? []), ...(input.illustrators ?? [])].map((value) => value.trim()).filter(Boolean))]
   const { data: creators, error: creatorsError } = creatorNames.length ? await supabase.from('creators').select('id,display_name').in('display_name', creatorNames) : { data: [], error: null }
@@ -1628,7 +1658,6 @@ export async function updateAdminBook(id: string, input: AdminBookInput, coverFi
   } catch (error) {
     throw bookSaveError('Không liên kết được tag sách', error)
   }
-  if (sampleStoragePath && existing.data?.sample_pdf_storage_path) await supabase.storage.from('book-samples').remove([String(existing.data.sample_pdf_storage_path)])
   onProgress?.({ stage: 'finishing', percent: 100, message: 'Đã hoàn tất, đang làm mới danh sách sách…' })
   invalidateCatalogCaches(id)
 }
@@ -1655,13 +1684,6 @@ const coverPathMatchesIsbn = (storagePath: string, isbn: string) => {
 
 const publicBookImageUrl = (storagePath: string, isbn: string) => coverPathMatchesIsbn(storagePath, isbn) ? publicMediaUrl(storagePath) : '/assets/linery-image-placeholder.svg'
 
-const publicBookSampleUrl = (storagePath: string) => {
-  if (storagePath.startsWith('/assets/')) return storagePath
-  if (/^https?:\/\//i.test(storagePath)) return storagePath
-  if (supabase && storagePath) return supabase.storage.from('book-samples').getPublicUrl(storagePath).data.publicUrl
-  return ''
-}
-
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))]
 const asArray = <T,>(value: T | T[] | null | undefined): T[] => value == null ? [] : Array.isArray(value) ? value : [value]
 const parseTextList = (value: unknown): string[] => {
@@ -1673,7 +1695,6 @@ const parseTextList = (value: unknown): string[] => {
 
 let publicCatalogPromise: Promise<PublicCatalogProduct[] | null> | null = null
 let adminCatalogPromise: Promise<PublicCatalogProduct[] | null> | null = null
-let publicBookSamplePromise = new Map<string, Promise<{ url?: string; pageCount?: number; fileType?: 'pdf' | 'epub' } | null>>()
 let publicCreatorsPromise: Promise<PublicCreatorProfile[] | null> | null = null
 let publicNewsPromise: Promise<PublicNewsPost[] | null> | null = null
 
@@ -1683,7 +1704,6 @@ const adminCatalogCacheKey = 'linery-admin-catalog-v1'
 const invalidateCatalogCaches = (bookId?: string) => {
   publicCatalogPromise = null
   adminCatalogPromise = null
-  if (bookId) publicBookSamplePromise.delete(bookId)
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(publicCatalogCacheKey)
@@ -1691,6 +1711,19 @@ const invalidateCatalogCaches = (bookId?: string) => {
     } catch {
       // Browser storage is best effort; in-memory requests are still cleared.
     }
+  }
+}
+
+export async function clearSystemDataCache(): Promise<void> {
+  invalidateCatalogCaches()
+  publicCreatorsPromise = null
+  publicNewsPromise = null
+  if (typeof window === 'undefined' || !('caches' in window)) return
+  try {
+    const cacheNames = await window.caches.keys()
+    await Promise.all(cacheNames.map((name) => window.caches.delete(name)))
+  } catch {
+    // Browser cache storage is optional; local catalog data and in-memory requests are still cleared.
   }
 }
 
@@ -1720,7 +1753,7 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
   if (includeHidden && adminCatalogPromise) return adminCatalogPromise
   if (!includeHidden && publicCatalogPromise) return publicCatalogPromise
   const loadPromise = (async () => {
-    let booksQuery = supabase.from('books').select('id,isbn,title,slug,description_html,description_html_vi,cover_price_usd,sale_price_vnd,compare_price_vnd,page_count,book_size,publication_date,weight,inventory_quantity,reserved_inventory_quantity,cover_storage_path,is_visible_website,status,sample_pdf_storage_path,sample_pdf_page_count,sample_pdf_enabled,sample_file_type').order('created_at', { ascending: false })
+    let booksQuery = supabase.from('books').select('id,isbn,title,slug,description_html,description_html_vi,cover_price_usd,sale_price_vnd,compare_price_vnd,page_count,book_size,publication_date,weight,inventory_quantity,reserved_inventory_quantity,cover_storage_path,is_visible_website,status').order('created_at', { ascending: false })
     if (!includeHidden) booksQuery = booksQuery.eq('status', 'active').eq('is_visible_website', true).gt('sale_price_vnd', 0)
     const books = await booksQuery
     const error = books.error
@@ -1734,6 +1767,10 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
       supabase.from('book_tag_links').select('book_id,tag_id,book_tags(name,slug)').in('book_id', bookIds).order('tag_id', { ascending: true }),
       supabase.from('book_homepage_modules').select('book_id,module_id,sort_order,homepage_modules(name,slug)').in('book_id', bookIds).order('sort_order', { ascending: true }),
     ])
+    const [productPromotions, promotionProducts] = await Promise.all([
+      supabase.from('promotions').select('id,discount_type,discount_value,starts_at,ends_at').eq('promotion_type', 'product').eq('is_active', true),
+      supabase.from('promotion_products').select('promotion_id,book_id'),
+    ])
     // Tags are an optional extension. Until the tag migration is applied on a
     // remote Supabase project, keep the catalog usable and expose no tags.
     const relatedError = images.error ?? creators.error ?? terms.error ?? modules.error
@@ -1744,6 +1781,16 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
   const termRows = (terms.data ?? []) as Array<{ book_id: string; taxonomy_terms: Array<{ kind: string; name: string; slug: string }> | null }>
   const tagRows = (tagLinks.error ? [] : tagLinks.data ?? []) as Array<{ book_id: string; book_tags: Array<{ name: string; slug: string }> | null }>
   const moduleRows = (modules.data ?? []) as Array<{ book_id: string; sort_order: number; homepage_modules: Array<{ name: string; slug: string }> | null }>
+  const now = Date.now()
+  const promotionRows = (productPromotions.error ? [] : productPromotions.data ?? []) as Array<{ id: string; discount_type: string; discount_value: number; starts_at: string | null; ends_at: string | null }>
+  const validPromotionIds = new Set(promotionRows.filter((row) => (!row.starts_at || Date.parse(row.starts_at) <= now) && (!row.ends_at || Date.parse(row.ends_at) >= now)).map((row) => row.id))
+  const promoById = new Map(promotionRows.map((row) => [row.id, row]))
+  const promosByBook = new Map<string, Array<(typeof promotionRows)[number]>>()
+  if (!promotionProducts.error) for (const link of (promotionProducts.data ?? []) as Array<{ promotion_id: string; book_id: string }>) {
+    const promo = promoById.get(link.promotion_id)
+    if (!promo || !validPromotionIds.has(promo.id)) continue
+    promosByBook.set(link.book_id, [...(promosByBook.get(link.book_id) ?? []), promo])
+  }
   const imagesByBook = new Map<string, typeof imageRows>()
   const creatorsByBook = new Map<string, typeof creatorRows>()
   const termsByBook = new Map<string, typeof termRows>()
@@ -1762,7 +1809,9 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
     // linked to this book, do not reject it merely because an old filename
     // contains a stale/different ISBN. New uploads are still validated before
     // they are stored, but existing relational data must remain visible.
-    const bookImages = (imagesByBook.get(id) ?? []).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order).map((row) => publicMediaUrl(row.storage_path))
+    const orderedImageRows = (imagesByBook.get(id) ?? []).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)
+    const bookImagePaths = orderedImageRows.map((row) => row.storage_path)
+    const bookImages = bookImagePaths.map((path) => publicMediaUrl(path))
     const bookCreators = creatorsByBook.get(id) ?? []
     const linkedModules = modulesByBook.get(id) ?? []
     const moduleSortOrders = Object.fromEntries((moduleRows.filter((row) => row.book_id === id)).flatMap((row) => asArray(row.homepage_modules).map((module) => [module.slug, Number(row.sort_order)])))
@@ -1779,7 +1828,12 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
     const imprints = unique(bookTerms.filter((term) => term.kind === 'imprint').map((term) => term.name))
     const languages = unique(bookTerms.filter((term) => term.kind === 'language').map((term) => term.name))
     const publisher = bookTerms.find((term) => term.kind === 'publisher')?.name ?? 'Linery Books'
-    const price = Number(book.sale_price_vnd ?? 0).toLocaleString('vi-VN') + '₫'
+    const originalPrice = Number(book.sale_price_vnd ?? 0)
+    const productPromotion = (promosByBook.get(id) ?? []).reduce((lowest, promo) => {
+      const discount = promo.discount_type === 'percent' ? Math.round(originalPrice * Number(promo.discount_value) / 100) : Number(promo.discount_value)
+      return Math.min(lowest, Math.max(1, originalPrice - discount))
+    }, originalPrice)
+    const price = productPromotion.toLocaleString('vi-VN') + '₫'
     const inventory = Number(book.inventory_quantity ?? 0)
     const reserved = Number(book.reserved_inventory_quantity ?? 0)
     const image = bookImages[0] ?? publicBookImageUrl(String(book.cover_storage_path ?? ''), isbn)
@@ -1790,6 +1844,7 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
       title: String(book.title ?? ''),
       image,
       gallery: bookImages,
+      galleryStoragePaths: bookImagePaths.length ? bookImagePaths : (book.cover_storage_path ? [String(book.cover_storage_path)] : []),
       author: authors[0] ?? translators[0] ?? 'Linery Books',
       translators: unique(translators),
       illustrators: unique(illustrators),
@@ -1802,16 +1857,12 @@ export async function loadPublicCatalogProducts(options?: { includeHidden?: bool
       isVisibleWebsite: Boolean(book.is_visible_website),
       inventoryQuantity: inventory,
       reservedInventoryQuantity: reserved,
-      moduleSlugs: unique(linkedModules.flatMap((row) => asArray(row.homepage_modules).map((module) => module.slug))),
+      moduleSlugs: unique([...linkedModules.flatMap((row) => asArray(row.homepage_modules).map((module) => module.slug)), ...(productPromotion < originalPrice ? ['grab-save'] : [])]),
       moduleSortOrders,
       description: String(book.description_html ?? ''),
       descriptionVi: String(book.description_html_vi ?? ''),
-      samplePdfUrl: Boolean(book.sample_pdf_enabled && book.sample_pdf_storage_path) ? publicBookSampleUrl(String(book.sample_pdf_storage_path)) : undefined,
-      samplePdfPageCount: book.sample_pdf_page_count == null ? undefined : Number(book.sample_pdf_page_count),
-      sampleFileType: book.sample_file_type === 'epub' || /\.epub(?:$|\?)/i.test(String(book.sample_pdf_storage_path ?? '')) ? 'epub' : 'pdf',
-      samplePdfEnabled: Boolean(book.sample_pdf_enabled && book.sample_pdf_storage_path),
       coverPriceUsd: book.cover_price_usd == null ? null : Number(book.cover_price_usd),
-      comparePriceVnd: book.compare_price_vnd == null ? null : Number(book.compare_price_vnd),
+      comparePriceVnd: productPromotion < originalPrice ? Math.max(originalPrice, Number(book.compare_price_vnd ?? 0)) : book.compare_price_vnd == null ? null : Number(book.compare_price_vnd),
       pageCount: book.page_count == null ? null : Number(book.page_count),
       bookSize: String(book.book_size ?? ''),
       publicationDate: String(book.publication_date ?? ''),
@@ -1842,36 +1893,6 @@ export async function updateAdminBookVisibility(id: string, isVisible: boolean):
   const { error } = await supabase.from('books').update({ is_visible_website: isVisible, status: isVisible ? 'active' : 'draft' }).eq('id', id)
   if (error) throw error
   invalidateCatalogCaches()
-}
-
-export async function loadPublicBookSample(bookId: string, bookSlug?: string): Promise<{ url?: string; pageCount?: number; fileType?: 'pdf' | 'epub' } | null> {
-  const bundledDemoSample = bookSlug === 'a-manual-for-cleaning-women'
-    ? { url: '/assets/book-samples/a-manual-for-cleaning-women.pdf', pageCount: 4, fileType: 'pdf' as const }
-    : null
-  if (!supabase || !bookId) return bundledDemoSample
-  const cached = publicBookSamplePromise.get(bookId)
-  if (cached) return cached
-  const request = (async () => {
-    // Read the full row so older databases without the optional sample columns
-    // return a normal record instead of a noisy 400 response. The migrated
-    // columns are still consumed automatically when they exist.
-    const { data, error } = await supabase.from('books').select('*').eq('id', bookId).maybeSingle()
-    if (error) {
-      return bundledDemoSample
-    }
-    const row = data as { sample_pdf_storage_path?: string | null; sample_pdf_page_count?: number | null; sample_pdf_enabled?: boolean | null; sample_file_type?: 'pdf' | 'epub' | null } | null
-    if (!row?.sample_pdf_enabled || !row.sample_pdf_storage_path) {
-      return bundledDemoSample
-    }
-    // The four-page demo sample is part of the deploy artifact. Prefer it when
-    // the database still points at the old/missing Storage object, so a broken
-    // remote object cannot remove the reader from the public deployment.
-    if (bundledDemoSample && /a-manual-for-cleaning-women\.pdf$/i.test(row.sample_pdf_storage_path)) return bundledDemoSample
-    const fileType: 'pdf' | 'epub' = row.sample_file_type === 'epub' || /\.epub(?:$|\?)/i.test(row.sample_pdf_storage_path) ? 'epub' : 'pdf'
-    return { url: publicBookSampleUrl(row.sample_pdf_storage_path), pageCount: row.sample_pdf_page_count ? Number(row.sample_pdf_page_count) : undefined, fileType }
-  })()
-  publicBookSamplePromise.set(bookId, request)
-  return request
 }
 
 export async function loadPublicCreatorProfiles(): Promise<PublicCreatorProfile[] | null> {
@@ -2300,12 +2321,15 @@ export async function saveRemoteCartItem(bookId: string, quantity: number, unitP
   if (error) throw error
 }
 
-export async function createRemoteOrder(input: RemoteOrderInput): Promise<{ orderId: string; orderNumber: string } | null> {
+export async function createRemoteOrder(input: RemoteOrderInput): Promise<{ orderId: string; orderNumber: string; totalVnd: number } | null> {
   if (!supabase) throw new Error('Dịch vụ đặt hàng chưa kết nối Supabase.')
   const { data, error } = await supabase.rpc('create_order_from_cart', { p_fulfillment_method: input.fulfillmentMethod, p_payment_method: input.paymentMethod, p_shipping_address: input.shippingAddress, p_delivery_notes: input.deliveryNotes ?? '', p_guest_email: input.guestEmail ?? null, p_promotion_code: input.promotionCode ?? null })
   if (error) throw error
   const result = (Array.isArray(data) ? data[0] : data) as { order_id?: string; order_number?: string } | null
-  return result?.order_id ? { orderId: result.order_id, orderNumber: result.order_number ?? '' } : null
+  if (!result?.order_id) return null
+  const { data: order, error: orderError } = await supabase.from('orders').select('total_vnd').eq('id', result.order_id).single()
+  if (orderError) throw orderError
+  return { orderId: result.order_id, orderNumber: result.order_number ?? '', totalVnd: Number(order.total_vnd ?? 0) }
 }
 
 export async function toggleRemoteWishlist(bookId: string): Promise<void> {

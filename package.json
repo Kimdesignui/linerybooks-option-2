@@ -44,6 +44,7 @@
     "pdfjs-dist": "^5.7.284",
     "phonemizer": "file:vendor/phonemizer-1.2.2.tgz",
     "preline": "^4.2.0",
+    "qrcode": "^1.5.4",
     "react": "latest",
     "react-dom": "latest",
     "read-excel-file": "^9.3.14",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@emnapi/wasi-threads": "^1.2.3",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "playwright": "^1.64.1",
