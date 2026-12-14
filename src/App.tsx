@@ -2279,6 +2279,7 @@ function CheckoutPage({ items, onHome, onBackToCart, onCreateOrder }: { items: C
   const [deliveryZones, setDeliveryZones] = useState<PublicDeliveryZone[]>([])
   const [locationError, setLocationError] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
+  const [checkoutErrorNeedsCartUpdate, setCheckoutErrorNeedsCartUpdate] = useState(false)
   const [city, setCity] = useState('')
   const subtotal = items.reduce((sum, item) => sum + getPriceValue(item.product.price) * item.quantity, 0)
   const stockIssues = items.flatMap((item) => {
@@ -2308,9 +2309,11 @@ function CheckoutPage({ items, onHome, onBackToCart, onCreateOrder }: { items: C
     event.preventDefault()
     if (stockIssues.length > 0) {
       setCheckoutError('Some items in your cart exceed current stock. Update the quantities before continuing.')
+      setCheckoutErrorNeedsCartUpdate(true)
       return
     }
     setCheckoutError('')
+    setCheckoutErrorNeedsCartUpdate(false)
     const data = new FormData(event.currentTarget)
     try {
       const order = await onCreateOrder({
@@ -2331,8 +2334,22 @@ function CheckoutPage({ items, onHome, onBackToCart, onCreateOrder }: { items: C
         const item = items.find((entry) => entry.product.title.toLocaleLowerCase() === title.toLocaleLowerCase())
         const available = item?.product.inventoryQuantity == null ? null : Math.max(item.product.inventoryQuantity - (item.product.reservedInventoryQuantity ?? 0), 0)
         setCheckoutError(`“${title}”${available == null ? '' : ` only has ${available} ${available === 1 ? 'copy' : 'copies'} available`}. Update your cart quantity before continuing.`)
+        setCheckoutErrorNeedsCartUpdate(true)
       } else {
-        setCheckoutError(errorMessage || 'Could not create the order. Please try again or contact the bookstore.')
+        const normalizedError = errorMessage.toUpperCase()
+        if (normalizedError.includes('CART_EMPTY')) {
+          setCheckoutError('Your saved cart is empty. Review your cart and try again.')
+          setCheckoutErrorNeedsCartUpdate(true)
+        } else if (normalizedError.includes('AUTH_REQUIRED')) {
+          setCheckoutError('Your sign-in session has expired. Sign in again before placing the order.')
+          setCheckoutErrorNeedsCartUpdate(false)
+        } else if (normalizedError.includes('PROMOTION_INVALID')) {
+          setCheckoutError('This promotion code is no longer valid. Remove it and try again.')
+          setCheckoutErrorNeedsCartUpdate(false)
+        } else {
+          setCheckoutError('We could not place your order because of a server error. Your cart is unchanged. Please try again shortly or contact Linery Books.')
+          setCheckoutErrorNeedsCartUpdate(false)
+        }
       }
     }
   }
@@ -2353,7 +2370,7 @@ function CheckoutPage({ items, onHome, onBackToCart, onCreateOrder }: { items: C
           <fieldset><legend>Receiving method</legend><div className="checkout-method-tabs" role="tablist" aria-label="Receiving method"><button className={fulfillmentMethod === 'pickup' ? 'is-active' : ''} type="button" role="tab" aria-selected={fulfillmentMethod === 'pickup'} onClick={() => setFulfillmentMethod('pickup')}><i className={`bi ${fulfillmentMethod === 'pickup' ? 'bi-check-circle-fill' : 'bi-circle'}`} aria-hidden="true" />Pickup at counter</button><button className={fulfillmentMethod === 'delivery' ? 'is-active' : ''} type="button" role="tab" aria-selected={fulfillmentMethod === 'delivery'} onClick={() => setFulfillmentMethod('delivery')}><i className={`bi ${fulfillmentMethod === 'delivery' ? 'bi-check-circle-fill' : 'bi-circle'}`} aria-hidden="true" />Delivery</button></div>{fulfillmentMethod === 'pickup' ? <div className="checkout-tab-panel" role="tabpanel"><label className="checkout-select-field">Choose a store<select name="pickupStore" defaultValue="" required><option value="" disabled>Select a store</option>{stores.map((store) => <option value={store.id} key={store.id}>{store.name}{store.address ? `: ${store.address}` : ''}{store.city ? `, ${store.city}` : ''}</option>)}</select></label>{locationError && <p className="checkout-inline-error" role="alert">{locationError}</p>}{!locationError && stores.length === 0 && <p className="checkout-inline-note">No active pickup locations are available.</p>}</div> : <div className="checkout-tab-panel checkout-delivery-fields" role="tabpanel"><label>Delivery address<input name="address" type="text" placeholder="House number and street" autoComplete="street-address" required /></label><div className="checkout-field-grid"><label>City<input name="city" type="text" placeholder="City" autoComplete="address-level2" value={city} onChange={(event) => setCity(event.target.value)} required /></label><label>Postal code<input name="postalCode" type="text" placeholder="Postal code" autoComplete="postal-code" /></label></div><label>Delivery notes<textarea name="deliveryNotes" placeholder="Add instructions for delivery" rows={3} /></label>{city.trim() && !selectedZone && <p className="checkout-inline-note">Delivery fee will be confirmed when your city is matched to an active delivery zone.</p>}</div>}</fieldset>
         </form>
       </section>
-      <aside className="checkout-summary" aria-labelledby="checkout-summary-title"><p className="checkout-kicker">Your order</p><h2 id="checkout-summary-title">Order summary</h2><div className="checkout-summary-items">{items.map((item) => <div className="checkout-summary-item" key={productKey(item.product)}><img src={item.product.image || BOOK_COVER_FALLBACK} alt={`Bìa sách ${item.product.title}`} loading="lazy" decoding="async" onError={handleBookCoverError} /><div><strong>{item.product.title}</strong><span>Qty {item.quantity}</span></div><b>{formatPrice(getPriceValue(item.product.price) * item.quantity)}</b></div>)}</div>{(checkoutError || stockIssues.length > 0) && <div className="mt-4 rounded-xl border border-[#efc7bd] bg-[#fff4f0] p-3 text-sm leading-6 text-[#8f342a]" role="alert"><p>{checkoutError || stockIssues.map((issue) => `“${issue.title}” only has ${issue.available} ${issue.available === 1 ? 'copy' : 'copies'} available, but your cart has ${issue.quantity}.`).join(' ')}</p><button className="mt-2 inline-flex min-h-9 items-center justify-center rounded-full border border-[#c45b4d] px-3 font-medium hover:bg-white" type="button" onClick={onBackToCart}>Update cart</button></div>}<form className="checkout-voucher" onSubmit={(event) => event.preventDefault()}><label htmlFor="voucher-code">Voucher / discount code</label><div className="checkout-voucher-row"><div className="checkout-voucher-input"><i className="bi bi-ticket-perforated" aria-hidden="true" /><input id="voucher-code" name="voucherCode" type="text" value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} placeholder="Enter your code" autoComplete="off" /></div><button type="submit">Apply</button></div></form><div className="cart-summary-line"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div><div className="cart-summary-line"><span>Delivery fee</span><strong>{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</strong></div><div className="cart-summary-total"><span>Total</span><strong>{formatPrice(subtotal + deliveryFee)}</strong></div><button className="checkout-submit checkout-summary-submit" type="submit" form="checkout-form" disabled={stockIssues.length > 0}>CONTINUE TO PAYMENT</button></aside>
+      <aside className="checkout-summary" aria-labelledby="checkout-summary-title"><p className="checkout-kicker">Your order</p><h2 id="checkout-summary-title">Order summary</h2><div className="checkout-summary-items">{items.map((item) => <div className="checkout-summary-item" key={productKey(item.product)}><img src={item.product.image || BOOK_COVER_FALLBACK} alt={`Bìa sách ${item.product.title}`} loading="lazy" decoding="async" onError={handleBookCoverError} /><div><strong>{item.product.title}</strong><span>Qty {item.quantity}</span></div><b>{formatPrice(getPriceValue(item.product.price) * item.quantity)}</b></div>)}</div>{(checkoutError || stockIssues.length > 0) && <div className="mt-4 rounded-xl border border-[#efc7bd] bg-[#fff4f0] p-3 text-sm leading-6 text-[#8f342a]" role="alert"><p>{checkoutError || stockIssues.map((issue) => `“${issue.title}” only has ${issue.available} ${issue.available === 1 ? 'copy' : 'copies'} available, but your cart has ${issue.quantity}.`).join(' ')}</p>{(checkoutErrorNeedsCartUpdate || stockIssues.length > 0) && <button className="mt-2 inline-flex min-h-9 items-center justify-center rounded-full border border-[#c45b4d] px-3 font-medium hover:bg-white" type="button" onClick={onBackToCart}>Update cart</button>}</div>}<form className="checkout-voucher" onSubmit={(event) => event.preventDefault()}><label htmlFor="voucher-code">Voucher / discount code</label><div className="checkout-voucher-row"><div className="checkout-voucher-input"><i className="bi bi-ticket-perforated" aria-hidden="true" /><input id="voucher-code" name="voucherCode" type="text" value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} placeholder="Enter your code" autoComplete="off" /></div><button type="submit">Apply</button></div></form><div className="cart-summary-line"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div><div className="cart-summary-line"><span>Delivery fee</span><strong>{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free'}</strong></div><div className="cart-summary-total"><span>Total</span><strong>{formatPrice(subtotal + deliveryFee)}</strong></div><button className="checkout-submit checkout-summary-submit" type="submit" form="checkout-form" disabled={stockIssues.length > 0}>CONTINUE TO PAYMENT</button></aside>
     </div>
   </main>
 }
