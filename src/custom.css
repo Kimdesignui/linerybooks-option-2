@@ -2761,7 +2761,8 @@ body.login-open { overflow: hidden; }
 #root .admin-shell .admin-book-report-thumbnail { border-radius: 8px; }
 #root .admin-shell :is(button.admin-icon-action, button.admin-table-action-button, button.admin-header-icon, button.admin-info-tooltip-trigger, button.admin-sidebar-collapse, button.category-accordion-toggle, button.admin-select2-quick-add-button) { border-radius: 50%; }
 #root .admin-shell :is(button.admin-header-action, a.admin-header-action) { border-radius: 999px; }
-#root :is(button.login-brand, button.login-back, button.login-sso, .login-sso button, button.chatbot-float-button, button.scroll-to-top, button.icon-button, button.menu-button, button.quick-view-icon-button, button.detail-mobile-back, .cart-quantity button, .login-visual-dots button) { border-radius: 50%; }
+#root :is(button.login-brand, button.login-back, button.login-sso, .login-sso button, button.chatbot-float-button, button.icon-button, button.menu-button, button.quick-view-icon-button, button.detail-mobile-back, .cart-quantity button, .login-visual-dots button) { border-radius: 50%; }
+#root button.scroll-to-top { border-radius: 12px; }
 #root .login-visual-dots button.is-active { border-radius: 999px; }
 
 /* Admin action controls share one 36px height; compact icon actions shrink by 4px. */
