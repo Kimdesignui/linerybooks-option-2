@@ -1,0 +1,1286 @@
+[
+  {
+    "key": "ui.home",
+    "category": "Điều hướng & Menu",
+    "vi": "Trang chủ",
+    "en": "Home"
+  },
+  {
+    "key": "ui.books",
+    "category": "Điều hướng & Menu",
+    "vi": "Sách",
+    "en": "Books"
+  },
+  {
+    "key": "ui.writers",
+    "category": "Điều hướng & Menu",
+    "vi": "Tác giả",
+    "en": "Writers"
+  },
+  {
+    "key": "ui.creators",
+    "category": "Điều hướng & Menu",
+    "vi": "Đội ngũ sáng tạo",
+    "en": "Creators"
+  },
+  {
+    "key": "ui.all",
+    "category": "Điều hướng & Menu",
+    "vi": "Tất cả",
+    "en": "All"
+  },
+  {
+    "key": "ui.viewAll",
+    "category": "Điều hướng & Menu",
+    "vi": "Xem tất cả",
+    "en": "View All"
+  },
+  {
+    "key": "ui.newUpcoming",
+    "category": "Điều hướng & Menu",
+    "vi": "Sách mới & sắp ra mắt",
+    "en": "New & Upcoming"
+  },
+  {
+    "key": "ui.lineryPress",
+    "category": "Điều hướng & Menu",
+    "vi": "Linery Press",
+    "en": "Linery Press"
+  },
+  {
+    "key": "ui.lineryPicks",
+    "category": "Điều hướng & Menu",
+    "vi": "Linery Picks",
+    "en": "Linery Picks"
+  },
+  {
+    "key": "ui.lineryArtBooks",
+    "category": "Điều hướng & Menu",
+    "vi": "Sách nghệ thuật Linery",
+    "en": "Linery Art Books"
+  },
+  {
+    "key": "ui.allBooks",
+    "category": "Điều hướng & Menu",
+    "vi": "Tất cả sách",
+    "en": "All Books"
+  },
+  {
+    "key": "ui.grabSave",
+    "category": "Điều hướng & Menu",
+    "vi": "Ưu đãi giới hạn",
+    "en": "Grab & Save"
+  },
+  {
+    "key": "ui.fiction",
+    "category": "Điều hướng & Menu",
+    "vi": "Hư cấu",
+    "en": "Fiction"
+  },
+  {
+    "key": "ui.nonFiction",
+    "category": "Điều hướng & Menu",
+    "vi": "Phi hư cấu",
+    "en": "Non-fiction"
+  },
+  {
+    "key": "ui.searchBooks",
+    "category": "Sách & Danh mục",
+    "vi": "Tìm sách",
+    "en": "Search books"
+  },
+  {
+    "key": "ui.filterSort",
+    "category": "Sách & Danh mục",
+    "vi": "Lọc & sắp xếp",
+    "en": "Filter & sort"
+  },
+  {
+    "key": "ui.publishers",
+    "category": "Sách & Danh mục",
+    "vi": "Nhà xuất bản",
+    "en": "Publishers"
+  },
+  {
+    "key": "ui.sortBy",
+    "category": "Sách & Danh mục",
+    "vi": "Sắp xếp theo",
+    "en": "Sort by"
+  },
+  {
+    "key": "ui.sortDefault",
+    "category": "Sách & Danh mục",
+    "vi": "Mặc định",
+    "en": "Default"
+  },
+  {
+    "key": "ui.sortPriceAsc",
+    "category": "Sách & Danh mục",
+    "vi": "Giá: thấp đến cao",
+    "en": "Price: low to high"
+  },
+  {
+    "key": "ui.sortPriceDesc",
+    "category": "Sách & Danh mục",
+    "vi": "Giá: cao đến thấp",
+    "en": "Price: high to low"
+  },
+  {
+    "key": "ui.sortTitleAsc",
+    "category": "Sách & Danh mục",
+    "vi": "Tên sách: A–Z",
+    "en": "Title: A–Z"
+  },
+  {
+    "key": "ui.sortTitleDesc",
+    "category": "Sách & Danh mục",
+    "vi": "Tên sách: Z–A",
+    "en": "Title: Z–A"
+  },
+  {
+    "key": "ui.clear",
+    "category": "Sách & Danh mục",
+    "vi": "Xóa",
+    "en": "Clear"
+  },
+  {
+    "key": "ui.applyFilter",
+    "category": "Sách & Danh mục",
+    "vi": "Áp dụng bộ lọc",
+    "en": "Apply filter"
+  },
+  {
+    "key": "ui.default",
+    "category": "Sách & Danh mục",
+    "vi": "Mặc định",
+    "en": "Default"
+  },
+  {
+    "key": "ui.noBooks",
+    "category": "Sách & Danh mục",
+    "vi": "Không tìm thấy sách phù hợp.",
+    "en": "No books match these filters."
+  },
+  {
+    "key": "ui.selectLabel",
+    "category": "Sách & Danh mục",
+    "vi": "Chọn",
+    "en": "Select"
+  },
+  {
+    "key": "ui.searchLabel",
+    "category": "Sách & Danh mục",
+    "vi": "Tìm",
+    "en": "Search"
+  },
+  {
+    "key": "ui.noMatches",
+    "category": "Sách & Danh mục",
+    "vi": "Không tìm thấy lựa chọn phù hợp.",
+    "en": "No matches found."
+  },
+  {
+    "key": "ui.description",
+    "category": "Sách & Danh mục",
+    "vi": "Mô tả",
+    "en": "Description"
+  },
+  {
+    "key": "ui.readExcerpt",
+    "category": "Sách & Danh mục",
+    "vi": "Đọc thử",
+    "en": "Read Excerpt"
+  },
+  {
+    "key": "ui.readMore",
+    "category": "Sách & Danh mục",
+    "vi": "Xem thêm",
+    "en": "Read more"
+  },
+  {
+    "key": "ui.readLess",
+    "category": "Sách & Danh mục",
+    "vi": "Thu gọn",
+    "en": "Read less"
+  },
+  {
+    "key": "ui.details",
+    "category": "Sách & Danh mục",
+    "vi": "Thông tin chi tiết",
+    "en": "Details"
+  },
+  {
+    "key": "ui.publisher",
+    "category": "Sách & Danh mục",
+    "vi": "Nhà xuất bản",
+    "en": "Publisher"
+  },
+  {
+    "key": "ui.format",
+    "category": "Sách & Danh mục",
+    "vi": "Định dạng",
+    "en": "Format"
+  },
+  {
+    "key": "ui.bookFormat",
+    "category": "Sách & Danh mục",
+    "vi": "Thể thức",
+    "en": "Book format"
+  },
+  {
+    "key": "ui.genres",
+    "category": "Sách & Danh mục",
+    "vi": "Thể loại",
+    "en": "Genre"
+  },
+  {
+    "key": "ui.language",
+    "category": "Sách & Danh mục",
+    "vi": "Ngôn ngữ",
+    "en": "Language"
+  },
+  {
+    "key": "ui.pages",
+    "category": "Sách & Danh mục",
+    "vi": "Số trang",
+    "en": "Pages"
+  },
+  {
+    "key": "ui.pageUnit",
+    "category": "Sách & Danh mục",
+    "vi": "trang",
+    "en": "pages"
+  },
+  {
+    "key": "ui.addToCart",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thêm vào giỏ",
+    "en": "Add to Cart"
+  },
+  {
+    "key": "ui.adding",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Đang thêm…",
+    "en": "Adding…"
+  },
+  {
+    "key": "ui.buyNow",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Mua ngay",
+    "en": "Buy Now"
+  },
+  {
+    "key": "ui.preOrder",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Đặt trước",
+    "en": "PreOrder"
+  },
+  {
+    "key": "ui.viewFullDetails",
+    "category": "Sách & Danh mục",
+    "vi": "Xem chi tiết sách",
+    "en": "View full details"
+  },
+  {
+    "key": "ui.bookReviews",
+    "category": "Sách & Danh mục",
+    "vi": "Đánh giá sách",
+    "en": "Book reviews"
+  },
+  {
+    "key": "ui.reviewsCount",
+    "category": "Sách & Danh mục",
+    "vi": "đánh giá",
+    "en": "reviews"
+  },
+  {
+    "key": "ui.loginToReview",
+    "category": "Sách & Danh mục",
+    "vi": "Vui lòng đăng nhập để sử dụng tính năng bình luận.",
+    "en": "Please log in to use the commenting feature."
+  },
+  {
+    "key": "ui.profile",
+    "category": "Tài khoản",
+    "vi": "Hồ sơ",
+    "en": "Profile"
+  },
+  {
+    "key": "ui.orderHistory",
+    "category": "Tài khoản",
+    "vi": "Lịch sử đơn hàng",
+    "en": "Order history"
+  },
+  {
+    "key": "ui.transactionHistory",
+    "category": "Tài khoản",
+    "vi": "Lịch sử giao dịch",
+    "en": "Transaction history"
+  },
+  {
+    "key": "ui.security",
+    "category": "Tài khoản",
+    "vi": "Bảo mật",
+    "en": "Security"
+  },
+  {
+    "key": "ui.logOut",
+    "category": "Tài khoản",
+    "vi": "Đăng xuất",
+    "en": "Log out"
+  },
+  {
+    "key": "ui.logIn",
+    "category": "Tài khoản",
+    "vi": "Đăng nhập",
+    "en": "Log in"
+  },
+  {
+    "key": "ui.account",
+    "category": "Tài khoản",
+    "vi": "Tài khoản",
+    "en": "Account"
+  },
+  {
+    "key": "ui.accountMenu",
+    "category": "Tài khoản",
+    "vi": "Menu tài khoản",
+    "en": "Account menu"
+  },
+  {
+    "key": "ui.openMenu",
+    "category": "Điều hướng & Menu",
+    "vi": "Mở menu",
+    "en": "Open menu"
+  },
+  {
+    "key": "ui.closeMenu",
+    "category": "Điều hướng & Menu",
+    "vi": "Đóng menu",
+    "en": "Close menu"
+  },
+  {
+    "key": "ui.primaryNavigation",
+    "category": "Điều hướng & Menu",
+    "vi": "Điều hướng chính",
+    "en": "Primary navigation"
+  },
+  {
+    "key": "ui.search",
+    "category": "Điều hướng & Menu",
+    "vi": "Tìm kiếm",
+    "en": "Search"
+  },
+  {
+    "key": "ui.cart",
+    "category": "Điều hướng & Menu",
+    "vi": "Giỏ hàng",
+    "en": "Cart"
+  },
+  {
+    "key": "ui.chooseLanguage",
+    "category": "Điều hướng & Menu",
+    "vi": "Chọn ngôn ngữ",
+    "en": "Choose language"
+  },
+  {
+    "key": "ui.lineryNews",
+    "category": "Điều hướng & Menu",
+    "vi": "TIN TỨC LINERY",
+    "en": "LINERY NEWS"
+  },
+  {
+    "key": "collection.newUpcoming",
+    "category": "Sách & Danh mục",
+    "vi": "Sách mới & sắp ra mắt",
+    "en": "New & Upcoming"
+  },
+  {
+    "key": "collection.lineryPress",
+    "category": "Sách & Danh mục",
+    "vi": "Linery Press",
+    "en": "Linery Press"
+  },
+  {
+    "key": "collection.lineryPicks",
+    "category": "Sách & Danh mục",
+    "vi": "Linery Picks",
+    "en": "Linery Picks"
+  },
+  {
+    "key": "collection.lineryArtBooks",
+    "category": "Sách & Danh mục",
+    "vi": "Sách nghệ thuật Linery",
+    "en": "Linery Art Books"
+  },
+  {
+    "key": "collection.grabSave",
+    "category": "Sách & Danh mục",
+    "vi": "Ưu đãi giới hạn",
+    "en": "GRAB & SAVE"
+  },
+  {
+    "key": "shop.novels",
+    "category": "Sách & Danh mục",
+    "vi": "Tiểu thuyết",
+    "en": "Novels"
+  },
+  {
+    "key": "shop.shortStories",
+    "category": "Sách & Danh mục",
+    "vi": "Truyện ngắn",
+    "en": "Short stories"
+  },
+  {
+    "key": "shop.poetryDrama",
+    "category": "Sách & Danh mục",
+    "vi": "Thơ ca & kịch nghệ",
+    "en": "Poetry & Drama"
+  },
+  {
+    "key": "shop.essays",
+    "category": "Sách & Danh mục",
+    "vi": "Tiểu luận, tạp văn",
+    "en": "Essays"
+  },
+  {
+    "key": "shop.researchStudies",
+    "category": "Sách & Danh mục",
+    "vi": "Nghiên cứu, phóng sự",
+    "en": "Research & Studies"
+  },
+  {
+    "key": "shop.memoirBiography",
+    "category": "Sách & Danh mục",
+    "vi": "Hồi ký, tiểu sử",
+    "en": "Memoir & Biography"
+  },
+  {
+    "key": "shop.selfHelp",
+    "category": "Sách & Danh mục",
+    "vi": "Kỹ năng",
+    "en": "Self-help"
+  },
+  {
+    "key": "creatorGroup.role",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Vai trò",
+    "en": "Role"
+  },
+  {
+    "key": "creatorGroup.gender",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Giới tính",
+    "en": "Gender"
+  },
+  {
+    "key": "creatorGroup.culturalRegion",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Khu vực văn hóa",
+    "en": "Cultural Region"
+  },
+  {
+    "key": "creatorGroup.era",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Kỷ nguyên",
+    "en": "Era"
+  },
+  {
+    "key": "creatorLink.author",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Tác giả",
+    "en": "Author"
+  },
+  {
+    "key": "creatorLink.translator",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Dịch giả",
+    "en": "Translator"
+  },
+  {
+    "key": "creatorLink.illustrator",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Họa sĩ minh họa",
+    "en": "Illustrator"
+  },
+  {
+    "key": "creatorLink.male",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Nam",
+    "en": "Male"
+  },
+  {
+    "key": "creatorLink.female",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Nữ",
+    "en": "Female"
+  },
+  {
+    "key": "creatorLink.other",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Khác",
+    "en": "Other"
+  },
+  {
+    "key": "creatorLink.vietnamese",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Việt Nam",
+    "en": "Vietnamese"
+  },
+  {
+    "key": "creatorLink.eastAsian",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Đông Á",
+    "en": "East Asian"
+  },
+  {
+    "key": "creatorLink.western",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Phương Tây (Mỹ & châu Âu)",
+    "en": "Western (US & Europe)"
+  },
+  {
+    "key": "creatorLink.middleEastern",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Trung Đông",
+    "en": "Middle Eastern"
+  },
+  {
+    "key": "creatorLink.latinAmerican",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Mỹ Latinh",
+    "en": "Latin American"
+  },
+  {
+    "key": "creatorLink.latinAmericanCaribbean",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Mỹ La-tinh & Ca-ri-bê",
+    "en": "Latin American & Caribbean"
+  },
+  {
+    "key": "creatorLink.african",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Châu Phi",
+    "en": "African"
+  },
+  {
+    "key": "creatorLink.southSoutheastAsian",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Nam Á & Đông Nam Á",
+    "en": "South & Southeast Asian"
+  },
+  {
+    "key": "creatorLink.ancientMedieval",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Cổ đại & Trung cổ",
+    "en": "Ancient & Medieval"
+  },
+  {
+    "key": "creatorLink.renaissanceEnlightenment",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Phục hưng & Khai sáng",
+    "en": "Renaissance & Enlightenment"
+  },
+  {
+    "key": "creatorLink.romanticismRealism19th",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Lãng mạn & Hiện thực thế kỷ 19",
+    "en": "19th-Century Romanticism & Realism"
+  },
+  {
+    "key": "creatorLink.modernism",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Hiện đại",
+    "en": "Modernism"
+  },
+  {
+    "key": "creatorLink.postModernism",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Hậu hiện đại",
+    "en": "Post-modernism"
+  },
+  {
+    "key": "creatorLink.digitalContemporary",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Kỹ thuật số & đương đại",
+    "en": "Digital & Contemporary"
+  },
+  {
+    "key": "footer.aboutUs",
+    "category": "Footer & Liên hệ",
+    "vi": "Về chúng tôi",
+    "en": "About Us"
+  },
+  {
+    "key": "footer.contact",
+    "category": "Footer & Liên hệ",
+    "vi": "Liên hệ",
+    "en": "Contact"
+  },
+  {
+    "key": "footer.policiesAndTerms",
+    "category": "Footer & Liên hệ",
+    "vi": "Chính sách & Điều khoản",
+    "en": "Policies & Terms"
+  },
+  {
+    "key": "footer.policies",
+    "category": "Footer & Liên hệ",
+    "vi": "Chính sách",
+    "en": "Policies"
+  },
+  {
+    "key": "footer.terms",
+    "category": "Footer & Liên hệ",
+    "vi": "Điều khoản",
+    "en": "Terms"
+  },
+  {
+    "key": "footer.orderingGuide",
+    "category": "Footer & Liên hệ",
+    "vi": "Hướng dẫn đặt hàng",
+    "en": "Ordering Guide"
+  },
+  {
+    "key": "footer.followUs",
+    "category": "Footer & Liên hệ",
+    "vi": "Theo dõi chúng tôi",
+    "en": "Follow Us"
+  },
+  {
+    "key": "footer.tagline",
+    "category": "Footer & Liên hệ",
+    "vi": "hiệu sách tuyển chọn & nhà xuất bản độc lập tại Hà Nội",
+    "en": "a curated bookstore & independent press, crafted in Hanoi"
+  },
+  {
+    "key": "footer.address",
+    "category": "Footer & Liên hệ",
+    "vi": "Phố Sách Hà Nội, Phường Cửa Nam, Hà Nội",
+    "en": "Hanoi Book Street, Cua Nam Ward, Hanoi"
+  },
+  {
+    "key": "account.alreadyHaveAccount",
+    "category": "Tài khoản",
+    "vi": "Bạn đã có tài khoản ? Đăng nhập",
+    "en": "Already have an account? Log in"
+  },
+  {
+    "key": "account.back",
+    "category": "Tài khoản",
+    "vi": "Quay lại",
+    "en": "Back"
+  },
+  {
+    "key": "account.email",
+    "category": "Tài khoản",
+    "vi": "Email",
+    "en": "Email"
+  },
+  {
+    "key": "account.firstName",
+    "category": "Tài khoản",
+    "vi": "Tên",
+    "en": "First name"
+  },
+  {
+    "key": "account.forgotPassword",
+    "category": "Tài khoản",
+    "vi": "Quên mật khẩu? Nhấn vào",
+    "en": "Forgot password? Click"
+  },
+  {
+    "key": "account.lastName",
+    "category": "Tài khoản",
+    "vi": "Họ",
+    "en": "Last name"
+  },
+  {
+    "key": "account.login",
+    "category": "Tài khoản",
+    "vi": "Đăng nhập",
+    "en": "Log in"
+  },
+  {
+    "key": "account.loginWith",
+    "category": "Tài khoản",
+    "vi": "Hoặc đăng nhập bằng",
+    "en": "Or log in with"
+  },
+  {
+    "key": "account.password",
+    "category": "Tài khoản",
+    "vi": "Mật khẩu",
+    "en": "Password"
+  },
+  {
+    "key": "account.personalInfo",
+    "category": "Tài khoản",
+    "vi": "Thông tin cá nhân",
+    "en": "Personal information"
+  },
+  {
+    "key": "account.phone",
+    "category": "Tài khoản",
+    "vi": "Số điện thoại",
+    "en": "Phone number"
+  },
+  {
+    "key": "account.recoverIntro",
+    "category": "Tài khoản",
+    "vi": "Chúng tôi sẽ gửi cho bạn một email để kích hoạt việc đặt lại mật khẩu.",
+    "en": "We will send you an email to activate password reset."
+  },
+  {
+    "key": "account.recoverPassword",
+    "category": "Tài khoản",
+    "vi": "Lấy lại mật khẩu",
+    "en": "Recover password"
+  },
+  {
+    "key": "account.register",
+    "category": "Tài khoản",
+    "vi": "Đăng ký",
+    "en": "Register"
+  },
+  {
+    "key": "account.registerHere",
+    "category": "Tài khoản",
+    "vi": "Đăng ký tại đây",
+    "en": "Register here"
+  },
+  {
+    "key": "account.resetPassword",
+    "category": "Tài khoản",
+    "vi": "Đặt lại mật khẩu",
+    "en": "Reset password"
+  },
+  {
+    "key": "account.there",
+    "category": "Tài khoản",
+    "vi": "đây",
+    "en": "here"
+  },
+  {
+    "key": "account.auth.emailTaken",
+    "category": "Tài khoản",
+    "vi": "Email này đã được đăng ký.",
+    "en": "This email is already registered."
+  },
+  {
+    "key": "account.auth.failed",
+    "category": "Tài khoản",
+    "vi": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+    "en": "We could not process your request. Please try again."
+  },
+  {
+    "key": "account.auth.invalidCredentials",
+    "category": "Tài khoản",
+    "vi": "Email hoặc mật khẩu không chính xác.",
+    "en": "The email or password is incorrect."
+  },
+  {
+    "key": "account.auth.invalidForm",
+    "category": "Tài khoản",
+    "vi": "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.",
+    "en": "Some information is invalid. Please review the form."
+  },
+  {
+    "key": "account.auth.resetUnavailable",
+    "category": "Tài khoản",
+    "vi": "Chức năng đặt lại mật khẩu chưa được cấu hình. Vui lòng liên hệ cửa hàng để được hỗ trợ.",
+    "en": "Password reset is not configured yet. Please contact the store for help."
+  },
+  {
+    "key": "account.auth.working",
+    "category": "Tài khoản",
+    "vi": "Đang xử lý…",
+    "en": "Working…"
+  },
+  {
+    "key": "account.noAccount",
+    "category": "Tài khoản",
+    "vi": "Bạn chưa có tài khoản ?",
+    "en": "Don't have an account?"
+  },
+  {
+    "key": "common.brand",
+    "category": "Chung & Khác",
+    "vi": "Linery",
+    "en": "Linery"
+  },
+  {
+    "key": "common.language",
+    "category": "Chung & Khác",
+    "vi": "Ngôn ngữ",
+    "en": "Language"
+  },
+  {
+    "key": "common.search",
+    "category": "Điều hướng & Menu",
+    "vi": "Tìm kiếm",
+    "en": "Search"
+  },
+  {
+    "key": "common.searchButton",
+    "category": "Điều hướng & Menu",
+    "vi": "Search",
+    "en": "Search"
+  },
+  {
+    "key": "common.account",
+    "category": "Điều hướng & Menu",
+    "vi": "Tài khoản",
+    "en": "Account"
+  },
+  {
+    "key": "common.closeMenu",
+    "category": "Điều hướng & Menu",
+    "vi": "Đóng menu",
+    "en": "Close menu"
+  },
+  {
+    "key": "common.decreaseQuantity",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Giảm số lượng",
+    "en": "Decrease quantity"
+  },
+  {
+    "key": "common.increaseQuantity",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Tăng số lượng",
+    "en": "Increase quantity"
+  },
+  {
+    "key": "common.openMenu",
+    "category": "Điều hướng & Menu",
+    "vi": "Mở menu",
+    "en": "Open menu"
+  },
+  {
+    "key": "common.tagline",
+    "category": "Chung & Khác",
+    "vi": "Sách độc lập",
+    "en": "Independent books"
+  },
+  {
+    "key": "site.home",
+    "category": "Điều hướng & Menu",
+    "vi": "Trang chủ",
+    "en": "Home"
+  },
+  {
+    "key": "site.news",
+    "category": "Điều hướng & Menu",
+    "vi": "Tin tức",
+    "en": "News"
+  },
+  {
+    "key": "site.fiction",
+    "category": "Điều hướng & Menu",
+    "vi": "Văn học",
+    "en": "Fiction"
+  },
+  {
+    "key": "site.nonFiction",
+    "category": "Điều hướng & Menu",
+    "vi": "Phi hư cấu",
+    "en": "Non-fiction"
+  },
+  {
+    "key": "site.bestSellers",
+    "category": "Điều hướng & Menu",
+    "vi": "Bán chạy",
+    "en": "Best-sellers"
+  },
+  {
+    "key": "site.publishing",
+    "category": "Điều hướng & Menu",
+    "vi": "Linery Publishing",
+    "en": "Linery Publishing"
+  },
+  {
+    "key": "site.newArrivals",
+    "category": "Điều hướng & Menu",
+    "vi": "Sách mới về",
+    "en": "New Arrivals"
+  },
+  {
+    "key": "site.shop",
+    "category": "Điều hướng & Menu",
+    "vi": "Mua hàng",
+    "en": "Shop"
+  },
+  {
+    "key": "site.shortcuts",
+    "category": "Điều hướng & Menu",
+    "vi": "Lối tắt",
+    "en": "Shortcuts"
+  },
+  {
+    "key": "site.addToCart",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "THÊM VÀO GIỎ",
+    "en": "ADD TO CART"
+  },
+  {
+    "key": "site.address",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Địa chỉ",
+    "en": "Address"
+  },
+  {
+    "key": "site.addressBook",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Sổ địa chỉ",
+    "en": "Address book"
+  },
+  {
+    "key": "site.apply",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Áp dụng",
+    "en": "Apply"
+  },
+  {
+    "key": "site.author",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Tác giả",
+    "en": "Author"
+  },
+  {
+    "key": "site.backToCart",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "❮ Quay về giỏ hàng",
+    "en": "❮ Back to cart"
+  },
+  {
+    "key": "site.bookSize",
+    "category": "Sách & Danh mục",
+    "vi": "Khổ sách",
+    "en": "Book size"
+  },
+  {
+    "key": "site.buyNow",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "MUA NGAY",
+    "en": "BUY NOW"
+  },
+  {
+    "key": "site.cart",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Giỏ hàng",
+    "en": "Cart"
+  },
+  {
+    "key": "site.cartNote",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Ghi chú đơn hàng",
+    "en": "Order note"
+  },
+  {
+    "key": "site.checkout",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thanh Toán",
+    "en": "Checkout"
+  },
+  {
+    "key": "site.checkoutOrder",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Đơn hàng (1 sản phẩm)",
+    "en": "Order (1 product)"
+  },
+  {
+    "key": "site.clear",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Xóa",
+    "en": "Clear"
+  },
+  {
+    "key": "site.condition",
+    "category": "Sách & Danh mục",
+    "vi": "Tình trạng",
+    "en": "Condition"
+  },
+  {
+    "key": "site.contactEmail",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Email",
+    "en": "Email"
+  },
+  {
+    "key": "site.customer",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Khách hàng",
+    "en": "Customer"
+  },
+  {
+    "key": "site.district",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Quận huyện",
+    "en": "District"
+  },
+  {
+    "key": "site.discountPlaceholder",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Nhập mã giảm giá",
+    "en": "Enter discount code"
+  },
+  {
+    "key": "site.email",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Email",
+    "en": "Email"
+  },
+  {
+    "key": "site.fullName",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Họ và tên",
+    "en": "Full name"
+  },
+  {
+    "key": "site.isbn",
+    "category": "Sách & Danh mục",
+    "vi": "ISBN",
+    "en": "ISBN"
+  },
+  {
+    "key": "site.language",
+    "category": "Sách & Danh mục",
+    "vi": "Ngôn ngữ",
+    "en": "Language"
+  },
+  {
+    "key": "site.noResults",
+    "category": "Sách & Danh mục",
+    "vi": "Không tìm thấy kết quả.",
+    "en": "No results found."
+  },
+  {
+    "key": "site.noBooksFound",
+    "category": "Sách & Danh mục",
+    "vi": "Không tìm thấy sách",
+    "en": "No books found."
+  },
+  {
+    "key": "site.notePlaceholder",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Ghi chú (tùy chọn)",
+    "en": "Note (optional)"
+  },
+  {
+    "key": "site.otherAddress",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Địa chỉ khác...",
+    "en": "Other address..."
+  },
+  {
+    "key": "site.orderNow",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "ĐẶT HÀNG",
+    "en": "PLACE ORDER"
+  },
+  {
+    "key": "site.orderTotal",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "TỔNG CỘNG",
+    "en": "TOTAL"
+  },
+  {
+    "key": "site.pages",
+    "category": "Sách & Danh mục",
+    "vi": "Số trang",
+    "en": "Pages"
+  },
+  {
+    "key": "site.payment",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thanh toán",
+    "en": "Payment"
+  },
+  {
+    "key": "site.phone",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Số điện thoại",
+    "en": "Phone number"
+  },
+  {
+    "key": "site.province",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Tỉnh thành",
+    "en": "Province / city"
+  },
+  {
+    "key": "site.quantity",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Số lượng",
+    "en": "Quantity"
+  },
+  {
+    "key": "site.receiverInfo",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thông tin nhận hàng",
+    "en": "Shipping information"
+  },
+  {
+    "key": "site.related",
+    "category": "Sách & Danh mục",
+    "vi": "Có thể bạn cũng thích...",
+    "en": "You may also like..."
+  },
+  {
+    "key": "site.searchResults",
+    "category": "Sách & Danh mục",
+    "vi": "Kết quả tìm kiếm cho",
+    "en": "Search results for"
+  },
+  {
+    "key": "site.searchLoading",
+    "category": "Sách & Danh mục",
+    "vi": "Đang tìm kiếm sách",
+    "en": "Searching for books..."
+  },
+  {
+    "key": "site.searchError",
+    "category": "Sách & Danh mục",
+    "vi": "Không thể tìm kiếm sách. Vui lòng thử lại.",
+    "en": "Unable to search for books. Please try again."
+  },
+  {
+    "key": "site.shipping",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Vận chuyển",
+    "en": "Shipping"
+  },
+  {
+    "key": "site.shippingFee",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Phí vận chuyển",
+    "en": "Shipping fee"
+  },
+  {
+    "key": "site.shippingInfoRequired",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Vui lòng nhập thông tin giao hàng",
+    "en": "Please enter shipping information"
+  },
+  {
+    "key": "site.subtotal",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Tạm tính",
+    "en": "Subtotal"
+  },
+  {
+    "key": "site.total",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Tổng cộng",
+    "en": "Total"
+  },
+  {
+    "key": "site.ward",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Phường xã",
+    "en": "Ward"
+  },
+  {
+    "key": "site.bankTransfer",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Chuyển khoản",
+    "en": "Bank transfer"
+  },
+  {
+    "key": "site.vietQrPayment",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thanh toán qua MBBank VietQR",
+    "en": "MBBank VietQR payment"
+  },
+  {
+    "key": "site.codPayment",
+    "category": "Giỏ hàng & Thanh toán",
+    "vi": "Thu hộ (COD)",
+    "en": "Cash on delivery (COD)"
+  },
+  {
+    "key": "site.flagFeatured",
+    "category": "Sách & Danh mục",
+    "vi": "Sách nổi bật",
+    "en": "Featured book"
+  },
+  {
+    "key": "site.flagGood",
+    "category": "Sách & Danh mục",
+    "vi": "SÁCH HAY",
+    "en": "GOOD BOOK"
+  },
+  {
+    "key": "site.flagNew",
+    "category": "Sách & Danh mục",
+    "vi": "SÁCH MỚI",
+    "en": "NEW BOOK"
+  },
+  {
+    "key": "site.flagHuyenDoc",
+    "category": "Sách & Danh mục",
+    "vi": "SÁCH HUYỀN ĐỌC",
+    "en": "HUYỀN ĐỌC BOOK"
+  },
+  {
+    "key": "site.flagComingSoon",
+    "category": "Sách & Danh mục",
+    "vi": "Sách sắp xuất bản",
+    "en": "Coming soon"
+  },
+  {
+    "key": "site.flagRecommended",
+    "category": "Sách & Danh mục",
+    "vi": "SÁCH CÓ THỂ BẠN THÍCH",
+    "en": "YOU MAY LIKE"
+  },
+  {
+    "key": "site.authors",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Tác giả",
+    "en": "Authors"
+  },
+  {
+    "key": "site.allAuthors",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Tất cả tác giả",
+    "en": "All authors"
+  },
+  {
+    "key": "site.allBooks",
+    "category": "Sách & Danh mục",
+    "vi": "Tất cả sách",
+    "en": "All books"
+  },
+  {
+    "key": "site.allBooksByAuthor",
+    "category": "Sách & Danh mục",
+    "vi": "Tất cả sách của",
+    "en": "All books by"
+  },
+  {
+    "key": "site.noAuthors",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Chưa có tác giả nào.",
+    "en": "No authors yet."
+  },
+  {
+    "key": "site.noAuthorBooks",
+    "category": "Tác giả & Sáng tạo",
+    "vi": "Chưa có sách đang bán của tác giả này.",
+    "en": "This author has no books currently for sale."
+  },
+  {
+    "key": "site.viewAll",
+    "category": "Điều hướng & Menu",
+    "vi": "Xem tất cả",
+    "en": "View all"
+  },
+  {
+    "key": "site.more",
+    "category": "Điều hướng & Menu",
+    "vi": "Xem thêm",
+    "en": "View more"
+  }
+]

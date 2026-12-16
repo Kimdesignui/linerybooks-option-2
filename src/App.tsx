@@ -1,6 +1,7 @@
-import { Children, Fragment, cloneElement, isValidElement, lazy, Suspense, useEffect, useRef, useState, type ClipboardEvent, type ElementType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from 'react'
+import { Children, Fragment, cloneElement, isValidElement, lazy, memo, Suspense, useEffect, useRef, useState, type ClipboardEvent, type ElementType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from 'react'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import type { FlipviewHandle } from 'flipview'
+import languageTranslations from './data/language-translations.json'
 import { checkRemoteAdminAccess, clearSystemDataCache, createAdminBook, createAdminBookTag, createAdminChatbotPrompt, createAdminHomepageModule, createAdminMediaAsset, createAdminPaymentMethod, createAdminPromotion, createAdminStoreLocation, createAdminTaxonomyTerm, createAdminDeliveryZone, createRemoteOrder, deleteAdminBook, deleteAdminBookTag, deleteAdminChatbotPrompt, deleteAdminDeliveryZone, deleteAdminHomepageModule, deleteAdminMediaAsset, deleteAdminPaymentMethod, deleteAdminSiteSetting, deleteAdminStoreLocation, deleteAdminTaxonomyTerm, ensureAdminBookImportDependencies, ensureAdminHomepageModuleBooks, getCachedPublicCatalogProducts, grantAdminUser, loadAdminBookTags, loadAdminChatbotPrompts, loadAdminCustomers, loadAdminCreators, loadAdminDashboardSummary, loadAdminDeliveryZones, loadAdminHomepageModules, loadAdminImportBatches, loadAdminInventory, loadAdminMediaAssets, loadAdminMenuItems, loadAdminNewsPosts, loadAdminNotifications, loadAdminOrders, loadAdminPaymentMethods, loadAdminPermissionMatrix, loadAdminPromotions, loadAdminPromotionProductIds, loadAdminRoles, loadAdminReviews, loadAdminSiteSettings, loadAdminStoreLocations, loadAdminTaxonomy, loadAdminTopBooks, loadAdminUsers, loadMyOrders, loadMyProfile, loadMyTransactions, loadPublicBanners, loadPublicCatalogProducts, loadPublicCreatorProfiles, loadPublicDeliveryZones, loadPublicMenuItems, loadPublicNewsPosts, loadPublicSiteSettings, loadPublicStoreLocations, loadRemoteCart, loadRemoteWishlist, markAdminNotificationRead, markAllAdminNotificationsRead, revokeAdminUser, saveAdminCreatorImages, saveAdminPromotionProducts, saveMyProfile, saveRemoteCartItem, setAdminUserRole, toggleRemoteWishlist, updateAdminBookTag, updateAdminBookVisibility, updateAdminChatbotPrompt, updateAdminDeliveryZone, updateAdminHomepageModule, updateAdminMenuItem, updateAdminMediaAsset, updateAdminOrderStatus, updateAdminPaymentMethod, updateAdminPromotionStatus, updateAdminReviewStatus, updateAdminStoreLocation, updateAdminTaxonomyTerm, updateNewsPostListingVisibility, updateMyPassword, upsertAdminSiteSetting, upsertCreatorProfile, upsertNewsPost, type AccountOrderRow, type AccountProfileRow, type AccountTransactionRow, type AdminAccess, type AdminBookInput, type AdminBookTag, type AdminChatbotPromptRow, type AdminCreatorRow, type AdminCustomerRow, type AdminDashboardSummary, type AdminDeliveryZoneRow, type AdminHomepageModuleRow, type AdminImportBatchRow, type AdminInventoryRow, type AdminMediaAssetRow, type AdminMenuItemRow, type AdminNewsPost, type AdminNotificationRow, type AdminOrderRow, type AdminPaymentMethodRow, type AdminPermissionRow, type AdminPromotionInput, type AdminPromotionRow, type AdminReviewRow, type AdminRoleKey, type AdminRoleRow, type AdminSiteSettingRow, type AdminStoreLocationRow, type AdminTaxonomyKind, type AdminTaxonomyRow, type AdminTopBookRow, type AdminUserRow, type PublicBanner, type PublicCatalogProduct, type PublicCreatorProfile, type PublicDeliveryZone, type PublicMenuItem, type PublicNewsPost, type PublicNewsBlock, type PublicSiteSettings, type PublicStoreLocation } from './lib/supabase-data'
 import { adjustAdminInventory } from './lib/supabase-data'
 import { deleteAdminCreator } from './lib/supabase-data'
@@ -689,15 +690,20 @@ const uiText = {
   }
 } as const
 type Language = keyof typeof uiText
-const tx = (language: Language, key: keyof typeof uiText.en) => uiText[language][key]
+type LanguageOverrideMap = Record<string, string>
+const baselineLanguageOverrides: LanguageOverrideMap = Object.fromEntries(languageTranslations.map(({ en, vi }) => [en, vi]))
+let liveLanguageOverrides: LanguageOverrideMap = {}
+const tx = (language: Language, key: keyof typeof uiText.en) => language === 'vi' ? liveLanguageOverrides[uiText.en[key]] ?? uiText.vi[key] : uiText.en[key]
 const translatedCollectionTitle = (title: string, language: Language) => {
   if (language === 'en') return title
-  const translations: Record<string, string> = { 'New & Upcoming': uiText.vi.newUpcoming, 'Linery Press': uiText.vi.lineryPress, 'Linery Picks': uiText.vi.lineryPicks, 'Linery Art Books': uiText.vi.lineryArtBooks, 'Grab & Save': uiText.vi.grabSave }
-  return translations[title] ?? title
+  const translations: Record<string, string> = { ...baselineLanguageOverrides, ...liveLanguageOverrides, 'New & Upcoming': uiText.vi.newUpcoming, 'Linery Press': uiText.vi.lineryPress, 'Linery Picks': uiText.vi.lineryPicks, 'Linery Art Books': uiText.vi.lineryArtBooks, 'Grab & Save': uiText.vi.grabSave }
+  return liveLanguageOverrides[title] ?? translations[title] ?? title
 }
 const translatedShopLabel = (label: string, language: Language) => {
   if (language === 'en') return label
   const translations: Record<string, string> = {
+    ...baselineLanguageOverrides,
+    ...liveLanguageOverrides,
     Fiction: uiText.vi.fiction,
     'Non-fiction': uiText.vi.nonFiction,
     Novels: 'Tiểu thuyết',
@@ -707,7 +713,7 @@ const translatedShopLabel = (label: string, language: Language) => {
     'Research & Studies': 'Nghiên cứu & Khảo sát',
     'Memoir & Biography': 'Hồi ký & Tiểu sử',
   }
-  return translations[label] ?? label
+  return liveLanguageOverrides[label] ?? translations[label] ?? label
 }
 const translatedWriterGroup = (label: string, language: Language) => {
   if (language === 'en') return label
@@ -2499,6 +2505,7 @@ const adminRoutePermissions: Array<[string, string]> = [
   ['/admin/settings/admin-users', 'admin_users.manage'],
   ['/admin/settings/permissions', 'admin_users.manage'],
   ['/admin/settings/custom-css', 'website.manage'],
+  ['/admin/languages', 'website.manage'],
   ['/admin/books/categories/new', 'taxonomy.manage'],
   ['/admin/books/categories/types', 'taxonomy.manage'],
   ['/admin/books/tags', 'taxonomy.manage'],
@@ -3200,19 +3207,24 @@ const adminSidebarFallbackItems: AdminSidebarMenuItemRow[] = [
 
 function AdminDynamicSidebar({ pathname }: { pathname: string }) {
   const buildNavigation = (source: AdminSidebarMenuItemRow[]) => {
-    const retained = source.filter((item) => !['books-tags', 'content-media', 'content-media-group', 'content-media-library', 'content-banners', 'system-website', 'system-footer-config'].includes(item.menuKey)).map((item) => item.menuKey === 'sales-promotions' ? { ...item, label: 'Quản lý khuyến mãi' } : item.menuKey === 'system-settings' || item.href === '/admin/settings' ? { ...item, section: 'Cấu hình', sortOrder: Math.max(item.sortOrder, 58) } : item)
+    const retained = source.filter((item) => !['books-tags', 'content-media', 'content-media-group', 'content-media-library', 'content-banners', 'system-website', 'system-footer-config'].includes(item.menuKey) && item.href !== '/admin/languages').map((item) => item.menuKey === 'sales-promotions' ? { ...item, label: 'Quản lý khuyến mãi' } : item.menuKey === 'system-settings' || item.href === '/admin/settings' ? { ...item, section: 'Cấu hình', sortOrder: Math.max(item.sortOrder, 58) } : item)
     const tagsItem: AdminSidebarMenuItemRow = { ...(source.find((item) => item.menuKey === 'books-tags') ?? { id: 'books-tags', menuKey: 'books-tags', label: 'Tag sách', href: '/admin/books/tags', icon: 'bi-bookmark', section: 'Quản lý sách', parentKey: null, sortOrder: 23, isActive: true, isGroup: false }), icon: 'bi-bookmark' }
     const mediaGroup: AdminSidebarMenuItemRow = { id: 'content-media-group', menuKey: 'content-media-group', label: 'Banner & media', href: '#', icon: 'bi-images', section: 'Nội dung', parentKey: null, sortOrder: 44, isActive: true, isGroup: true }
     const bannerItem: AdminSidebarMenuItemRow = { id: 'content-banners', menuKey: 'content-banners', label: 'Quản lý banner', href: '/admin/website?tab=banners', icon: 'bi-image', section: 'Nội dung', parentKey: 'content-media-group', sortOrder: 45, isActive: true, isGroup: false }
     const mediaItem: AdminSidebarMenuItemRow = { id: 'content-media-library', menuKey: 'content-media-library', label: 'Thư viện media', href: '/admin/media', icon: 'bi-collection', section: 'Nội dung', parentKey: 'content-media-group', sortOrder: 46, isActive: true, isGroup: false }
     const footerItem: AdminSidebarMenuItemRow = { id: 'system-footer-config', menuKey: 'system-footer-config', label: 'Cấu hình Footer', href: '/admin/website?tab=footer', icon: 'bi-layout-text-window-reverse', section: 'Cấu hình', parentKey: null, sortOrder: 57, isActive: true, isGroup: false }
-    return [...retained, tagsItem, mediaGroup, bannerItem, mediaItem, footerItem]
+    const languageItem: AdminSidebarMenuItemRow = { ...(source.find((item) => item.href === '/admin/languages') ?? { id: 'system-languages', menuKey: 'system-languages', label: 'Ngôn ngữ website', href: '/admin/languages', icon: 'bi-translate', section: 'Hệ thống', parentKey: null, sortOrder: 56, isActive: true, isGroup: false }) }
+    return [...retained, tagsItem, mediaGroup, bannerItem, mediaItem, footerItem, languageItem]
   }
   const [items, setItems] = useState<AdminSidebarMenuItemRow[]>(() => buildNavigation(adminSidebarFallbackItems))
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ security: pathname.startsWith('/admin/settings'), 'content-media-group': pathname === '/admin/media' || pathname === '/admin/website' })
   useEffect(() => { let active = true; void loadAdminSidebarMenuItems().then((rows) => { if (active && rows.length) setItems(buildNavigation(rows)) }).catch(() => undefined); return () => { active = false } }, [])
-  const sections = [...new Set(items.filter((item) => item.isActive && item.menuKey !== 'books-formats').sort((a, b) => a.sortOrder - b.sortOrder).map((item) => item.section))]
-  const visibleItems = items.filter((item) => item.isActive && item.menuKey !== 'books-formats').sort((a, b) => a.sortOrder - b.sortOrder)
+  useEffect(() => { let active = true; void checkRemoteAdminAccess().then((result) => { if (active) setIsSuperAdmin(result.access?.roleKey === 'super_admin') }).catch(() => undefined); return () => { active = false } }, [])
+  const customCssItem: AdminSidebarMenuItemRow = { id: 'super-admin-custom-css', menuKey: 'super-admin-custom-css', label: 'Chỉnh sửa CSS', href: '/admin/settings/custom-css', icon: 'bi-code-square', section: 'Cấu hình', parentKey: null, sortOrder: 63, isActive: true, isGroup: false }
+  const navigationItems = isSuperAdmin ? [...items, customCssItem] : items
+  const sections = [...new Set(navigationItems.filter((item) => item.isActive && item.menuKey !== 'books-formats').sort((a, b) => a.sortOrder - b.sortOrder).map((item) => item.section))]
+  const visibleItems = navigationItems.filter((item) => item.isActive && item.menuKey !== 'books-formats').sort((a, b) => a.sortOrder - b.sortOrder)
   const isActive = (href: string) => {
     const [hrefPath, hrefSearch = ''] = href.split('?')
     if (href === '/admin' || href === '/admin/books') return pathname === href
@@ -3369,7 +3381,7 @@ function AdminCacheClearButton() {
       emitFloatingNotice('error', `Không thể làm mới dữ liệu: ${error instanceof Error ? error.message : 'lỗi không xác định'}`)
     }
   }
-  return <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-body text-sm text-[#62655f] transition-colors hover:bg-[#f5f3ec] hover:text-[var(--color-ink)] disabled:cursor-wait disabled:opacity-60" type="button" onClick={() => void clearCache()} disabled={clearing} aria-label="Làm mới dữ liệu hệ thống" title="Làm mới dữ liệu hệ thống"><i className={`bi ${clearing ? 'bi-arrow-repeat animate-spin' : 'bi-arrow-clockwise'}`} aria-hidden="true" /><span className="admin-sidebar-label">{clearing ? 'Đang làm mới dữ liệu…' : 'Làm mới dữ liệu hệ thống'}</span></button>
+  return <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-body text-sm text-[#62655f] transition-colors hover:bg-[#f5f3ec] hover:text-[var(--color-ink)] disabled:cursor-wait disabled:opacity-60" type="button" onClick={() => void clearCache()} disabled={clearing} aria-label="Xóa Cache dữ liệu" title="Xóa Cache dữ liệu"><i className={`bi ${clearing ? 'bi-arrow-repeat animate-spin' : 'bi-arrow-clockwise'}`} aria-hidden="true" /><span className="admin-sidebar-label">{clearing ? 'Đang xóa Cache dữ liệu…' : 'Xóa Cache dữ liệu'}</span></button>
 }
 
 function AdminIdentityControl() {
@@ -5126,9 +5138,9 @@ function paginateAdminTables(node: ReactNode, skip = false): ReactNode {
   })
 }
 
-function AdminListShell({ title, section, description: _description, createHref = '/admin', createLabel = 'Quản trị', createOnClick, children }: { title: string; section: string; description: string; createHref?: string; createLabel?: string; createOnClick?: () => void; children: ReactNode }) {
+function AdminListShell({ title, section, description: _description, createHref = '/admin', createLabel = 'Quản trị', createIcon = 'bi-plus-lg', createOnClick, children }: { title: string; section: string; description: string; createHref?: string; createLabel?: string; createIcon?: string; createOnClick?: () => void; children: ReactNode }) {
   const bookListActions = typeof window !== 'undefined' && window.location.pathname === '/admin/books'
-  return <AdminShell title={title} section={section} headerActions={<div className="flex shrink-0 items-center gap-2">{bookListActions && <AdminBulkBookImportLauncher />}<a className="admin-header-action admin-primary-action inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--color-olive)] px-4 font-body text-sm font-medium text-white" href={createHref} onClick={createOnClick ? (event) => { event.preventDefault(); createOnClick() } : undefined}><i className="bi bi-plus-lg" aria-hidden="true" /><span className="admin-header-action-label">{createLabel}</span></a></div>}><>{paginateAdminTables(children)}</></AdminShell>
+  return <AdminShell title={title} section={section} headerActions={<div className="flex shrink-0 items-center gap-2">{bookListActions && <AdminBulkBookImportLauncher />}<a className="admin-header-action admin-primary-action inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--color-olive)] px-4 font-body text-sm font-medium text-white" href={createHref} onClick={createOnClick ? (event) => { event.preventDefault(); createOnClick() } : undefined}><i className={`bi ${createIcon}`} aria-hidden="true" /><span className="admin-header-action-label">{createLabel}</span></a></div>}><>{paginateAdminTables(children)}</></AdminShell>
 }
 
 function AdminListSelectionEnhancement() {
@@ -6097,6 +6109,9 @@ type CustomCssDiffLine = { kind: 'add' | 'remove'; line: number; text: string }
 type CustomCssDiffLog = { added: number; removed: number; lines: CustomCssDiffLine[]; truncated: boolean }
 type CustomCssRevision = { id: string; settingId: string; savedAt: string; action: 'save' | 'restore'; restoredFrom: string; customer: string; admin: string; customerChanges: CustomCssDiffLog; adminChanges: CustomCssDiffLog }
 const customCssHistoryPrefix = 'custom_css_history_'
+const prepareCustomCssForRuntime = (css: string) => css
+  .replace(/@import\s+["']tailwindcss["']\s*;?/gi, '')
+  .replace(/@theme\s*\{([^{}]*)\}/g, ':root {$1}')
 
 function makeCustomCssDiff(before: string, after: string): CustomCssDiffLog {
   if (before === after) return { added: 0, removed: 0, lines: [], truncated: false }
@@ -6164,7 +6179,182 @@ function readCustomCssRevisions(rows: AdminSiteSettingRow[]): CustomCssRevision[
   }).sort((first, second) => second.savedAt.localeCompare(first.savedAt))
 }
 
+const AdminCustomCssLineNumbers = memo(function AdminCustomCssLineNumbers({ rowCounts }: { rowCounts: number[] }) {
+  return <div className="admin-custom-css-line-numbers" aria-hidden="true">{rowCounts.map((rows, index) => <Fragment key={index}><span>{index + 1}</span>{Array.from({ length: Math.max(0, rows - 1) }, (_, row) => <span className="admin-custom-css-line-continuation" key={row} />)}</Fragment>)}</div>
+})
+
+const AdminCustomCssHighlightLayer = memo(function AdminCustomCssHighlightLayer({ code, query, wrapLines, activeMatch }: { code: string; query: string; wrapLines: boolean; activeMatch: number | undefined }) {
+  const lines = code.split('\n')
+  let lineOffset = 0
+  const highlightedLines = lines.map((line, lineIndex) => {
+    if (!query) return <Fragment key={lineIndex}>{line}{lineIndex < lines.length - 1 ? '\n' : ''}</Fragment>
+    const lowerLine = line.toLocaleLowerCase()
+    const lowerQuery = query.toLocaleLowerCase()
+    const parts: ReactNode[] = []
+    let cursor = 0
+    let matchIndex = lowerLine.indexOf(lowerQuery, cursor)
+    while (matchIndex !== -1) {
+      if (matchIndex > cursor) parts.push(line.slice(cursor, matchIndex))
+      const isActive = lineOffset + matchIndex === activeMatch
+      parts.push(<mark className={`admin-custom-css-match ${isActive ? 'is-active' : ''}`} key={`${lineIndex}-${matchIndex}`}>{line.slice(matchIndex, matchIndex + query.length)}</mark>)
+      cursor = matchIndex + query.length
+      matchIndex = lowerLine.indexOf(lowerQuery, cursor)
+    }
+    if (cursor < line.length) parts.push(line.slice(cursor))
+    const content = <Fragment key={lineIndex}>{parts}{lineIndex < lines.length - 1 ? '\n' : ''}</Fragment>
+    lineOffset += line.length + 1
+    return content
+  })
+  return <pre className={`admin-custom-css-highlight-layer ${wrapLines ? 'is-wrapped' : ''}`} aria-hidden="true">{highlightedLines}</pre>
+})
+
+type AdminVisualLanguageSelection = { elementPath: number[]; textNodeIndex: number; english: string; vietnamese: string }
+
+function AdminLanguagePage() {
+  const [visualMode, setVisualMode] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [languageOverrides, setLanguageOverrides] = useState<LanguageOverrideMap>({})
+  const [selection, setSelection] = useState<AdminVisualLanguageSelection | null>(null)
+  const [editValue, setEditValue] = useState('')
+  const [message, setMessage] = useState('')
+  const englishFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const vietnameseFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const rows = languageTranslations.map((entry) => ({ english: entry.en, vietnamese: languageOverrides[entry.en] ?? entry.vi, key: entry.key, category: entry.category }))
+    .filter((row) => `${row.english} ${row.vietnamese} ${row.key} ${row.category}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+
+  useEffect(() => {
+    let active = true
+    void loadAdminSiteSettings().then((settings) => {
+      if (!active) return
+      const saved = settings.find((row) => row.settingKey === 'language_overrides' && row.language === 'all')?.valueJson.enToVi
+      const next = saved && typeof saved === 'object' ? saved as LanguageOverrideMap : {}
+      setLanguageOverrides(next)
+      liveLanguageOverrides = next
+    }).catch((reason: unknown) => setMessage(reason instanceof Error ? reason.message : 'Không tải được nội dung ngôn ngữ.'))
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
+  const pathForElement = (element: Element, body: HTMLElement) => {
+    const path: number[] = []
+    let current: Element | null = element
+    while (current && current !== body) {
+      const parent: Element | null = current.parentElement
+      if (!parent) return null
+      path.unshift(Array.from(parent.children).indexOf(current))
+      current = parent
+    }
+    return current === body ? path : null
+  }
+  const textAtPath = (frame: HTMLIFrameElement | null, path: number[], textNodeIndex: number) => {
+    const doc = frame?.contentDocument
+    if (!doc?.body) return null
+    let element: Element = doc.body
+    for (const index of path) {
+      const child = element.children.item(index)
+      if (!child) return null
+      element = child
+    }
+    const node = element.childNodes.item(textNodeIndex)
+    return node?.nodeType === Node.TEXT_NODE ? node : null
+  }
+  const clearPreviewSelection = () => {
+    for (const frame of [englishFrameRef.current, vietnameseFrameRef.current]) frame?.contentDocument?.querySelectorAll('[data-linery-language-selected]').forEach((element) => element.removeAttribute('data-linery-language-selected'))
+  }
+  const highlightInFrame = (frame: HTMLIFrameElement | null, path: number[]) => {
+    const doc = frame?.contentDocument
+    if (!doc?.body) return
+    let element: Element = doc.body
+    for (const index of path) {
+      const child = element.children.item(index)
+      if (!child) return
+      element = child
+    }
+    element.setAttribute('data-linery-language-selected', 'true')
+    element.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }
+  const installFrame = (frame: HTMLIFrameElement | null, side: 'en' | 'vi') => {
+    const doc = frame?.contentDocument
+    if (!doc?.body || !doc.head || doc.body.dataset.lineryLanguagePickerReady === 'true') return
+    doc.body.dataset.lineryLanguagePickerReady = 'true'
+    doc.documentElement.dataset.adminLanguagePicker = 'true'
+    doc.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const mouse = event as MouseEvent
+      let textNode: ChildNode | null = null
+      const caret = (doc as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node } | null }).caretPositionFromPoint?.(mouse.clientX, mouse.clientY)
+      if (caret?.offsetNode.nodeType === Node.TEXT_NODE) textNode = caret.offsetNode as ChildNode
+      let target = textNode?.parentElement ?? doc.elementFromPoint(mouse.clientX, mouse.clientY)
+      while (target && target !== doc.body && !Array.from(target.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.nodeValue?.trim()))) target = target.parentElement
+      if (!target || target === doc.body) return
+      if (!textNode) textNode = Array.from(target.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && Boolean(node.nodeValue?.trim())) ?? null
+      if (!textNode) return
+      const elementPath = pathForElement(target, doc.body)
+      const textNodeIndex = Array.from(target.childNodes).indexOf(textNode)
+      if (!elementPath || textNodeIndex < 0) return
+      clearPreviewSelection()
+      highlightInFrame(englishFrameRef.current, elementPath)
+      highlightInFrame(vietnameseFrameRef.current, elementPath)
+      const englishNode = textAtPath(englishFrameRef.current, elementPath, textNodeIndex)
+      const vietnameseNode = textAtPath(vietnameseFrameRef.current, elementPath, textNodeIndex)
+      const english = englishNode?.nodeValue?.trim() ?? (side === 'en' ? textNode.nodeValue?.trim() : '') ?? ''
+      const vietnamese = vietnameseNode?.nodeValue?.trim() ?? (side === 'vi' ? textNode.nodeValue?.trim() : '') ?? ''
+      if (!english) return
+      const catalogVietnamese = languageTranslations.find((entry) => entry.en.toLocaleLowerCase() === english.toLocaleLowerCase())?.vi
+      const defaultVietnamese = languageOverrides[english] ?? baselineLanguageOverrides[english] ?? catalogVietnamese ?? english
+      const currentVietnamese = vietnamese && vietnamese.toLocaleLowerCase() !== english.toLocaleLowerCase() ? vietnamese : defaultVietnamese
+      setSelection({ elementPath, textNodeIndex, english, vietnamese: currentVietnamese })
+      setEditValue(currentVietnamese)
+      setMessage(side === 'en' ? 'Đã chọn vị trí từ khung tiếng Anh. Bản gốc bị khóa; hãy sửa bản tiếng Việt ở ô bên dưới.' : '')
+    }, true)
+    doc.addEventListener('submit', (event) => { event.preventDefault(); event.stopPropagation() }, true)
+  }
+  const saveSelectedTranslation = async () => {
+    if (!selection || !editValue.trim()) return
+    const next = { ...languageOverrides, [selection.english]: editValue.trim() }
+    setSaving(true)
+    setMessage('')
+    try {
+      await upsertAdminSiteSetting({ settingKey: 'language_overrides', language: 'all', valueJson: { enToVi: next }, isPublic: true })
+      setLanguageOverrides(next)
+      liveLanguageOverrides = next
+      for (const frame of [englishFrameRef.current, vietnameseFrameRef.current]) frame?.contentWindow?.dispatchEvent(new CustomEvent('linery:language-overrides-updated', { detail: { enToVi: next } }))
+      const viNode = textAtPath(vietnameseFrameRef.current, selection.elementPath, selection.textNodeIndex)
+      if (viNode) viNode.nodeValue = (viNode.nodeValue ?? '').replace(viNode.nodeValue?.trim() ?? '', editValue.trim())
+      setSelection({ ...selection, vietnamese: editValue.trim() })
+      setMessage('Đã lưu bản tiếng Việt. Nội dung sẽ được áp dụng khi trang khách hàng tải lại.')
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : 'Không lưu được bản dịch.')
+    } finally { setSaving(false) }
+  }
+  const openVisualMode = () => { setSelection(null); setEditValue(''); setMessage(''); setVisualMode(true) }
+
+  return <AdminListShell title="Ngôn ngữ website" section="HỆ THỐNG" description="Quản lý cặp nội dung Anh–Việt và chỉnh sửa bản dịch ngay trên vị trí hiển thị." createHref="/admin/languages" createLabel={visualMode ? 'Danh sách ngôn ngữ' : 'Xem trực quan'} createIcon={visualMode ? 'bi-list-ul' : 'bi-eye'} createOnClick={() => setVisualMode((current) => !current)}>
+    {visualMode ? <section className="admin-language-visual-workspace overflow-hidden rounded-2xl border border-[#e6e2d7] bg-white">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e6e2d7] p-4 sm:p-5"><div><h2 className="font-display text-lg font-semibold">Chỉnh bản dịch trên trang thật</h2><p className="mt-1 font-body text-sm text-[#74776f]">Chọn một nội dung ở một trong hai khung. Vị trí sẽ được đánh dấu tương ứng; chỉ sửa được nội dung tiếng Việt.</p></div><button type="button" className="admin-icon-action" onClick={() => { englishFrameRef.current?.contentWindow?.location.reload(); vietnameseFrameRef.current?.contentWindow?.location.reload() }} aria-label="Tải lại hai khung xem trước" title="Tải lại"><i className="bi bi-arrow-clockwise" aria-hidden="true" /></button></header>
+      <div className="admin-language-preview-columns grid min-h-[56vh] grid-cols-1 lg:grid-cols-2">
+        <section className="admin-language-preview-pane flex min-w-0 flex-col border-b border-[#e6e2d7] lg:border-b-0 lg:border-r"><header className="flex items-center justify-between border-b border-[#eeeae0] bg-[#fcfbf7] px-4 py-3"><h3 className="font-body text-sm font-semibold">Tiếng Anh · bản gốc</h3><AdminInfoTooltip label="Vì sao tiếng Anh bị khóa?" text="Đây là ngôn ngữ gốc của nội dung, được tạo trong mã quản trị. Sửa trực tiếp có thể làm sai khóa hiển thị và các chức năng phụ thuộc vào nội dung gốc." /></header><iframe title="Bản xem trước tiếng Anh" ref={englishFrameRef} onLoad={(event) => installFrame(event.currentTarget, 'en')} src="/?previewLang=en&preview=language-tool" className="admin-language-preview-frame w-full flex-1 bg-white" /></section>
+        <section className="admin-language-preview-pane flex min-w-0 flex-col"><header className="flex items-center justify-between border-b border-[#eeeae0] bg-[#fcfbf7] px-4 py-3"><h3 className="font-body text-sm font-semibold">Tiếng Việt · có thể chỉnh sửa</h3><span className="font-body text-xs text-[#74776f]">Chọn nội dung để đồng bộ vị trí</span></header><iframe title="Bản xem trước tiếng Việt" ref={vietnameseFrameRef} onLoad={(event) => installFrame(event.currentTarget, 'vi')} src="/?previewLang=vi&preview=language-tool" className="admin-language-preview-frame w-full flex-1 bg-white" /></section>
+      </div>
+      <div className="grid gap-4 border-t border-[#e6e2d7] bg-[#fcfbf7] p-4 sm:grid-cols-2 sm:p-5">
+        <label className="block"><span className="mb-1.5 flex items-center gap-2 font-body text-sm font-medium">Tiếng Anh · chỉ xem<AdminInfoTooltip label="Ngôn ngữ gốc" text="Không thể sửa trực quan ở đây vì chuỗi tiếng Anh được dùng làm nội dung gốc để liên kết bản dịch và các chức năng của trang." /></span><textarea className="min-h-20 w-full rounded-lg border border-[#dedbd0] bg-[#f1f0eb] px-3 py-2.5 font-body text-sm" readOnly value={selection?.english ?? ''} placeholder="Chọn vị trí trên một trong hai trang" /></label>
+        <label className="block"><span className="mb-1.5 block font-body text-sm font-medium">Nội dung tiếng Việt</span><textarea className="min-h-20 w-full rounded-lg border border-[#dedbd0] bg-white px-3 py-2.5 font-body text-sm" value={editValue} onChange={(event) => { setEditValue(event.target.value); if (selection) { const node = textAtPath(vietnameseFrameRef.current, selection.elementPath, selection.textNodeIndex); if (node) node.nodeValue = event.target.value } }} disabled={!selection} placeholder="Chọn vị trí, sau đó nhập nội dung tiếng Việt" /></label>
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2"><p className="font-body text-sm text-[#74776f]" role="status">{message || (selection ? `Đang chọn: ${selection.english}` : 'Chưa chọn vị trí nào trên trang.')}</p><button className="admin-primary-action inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[var(--color-olive)] px-4 font-body text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50" type="button" onClick={() => void saveSelectedTranslation()} disabled={!selection || !editValue.trim() || saving}><i className="bi bi-floppy" aria-hidden="true" />{saving ? 'Đang lưu…' : 'Lưu bản tiếng Việt'}</button></div>
+      </div>
+    </section> : <section className="overflow-hidden rounded-2xl border border-[#e6e2d7] bg-white">
+      <div className="flex flex-col justify-between gap-3 border-b border-[#eeeae0] p-5 sm:flex-row sm:items-center"><div><h2 className="font-display text-lg font-semibold">Bảng ngôn ngữ website (Tiếng Việt / Tiếng Anh)</h2><p className="mt-1 font-body text-sm text-[#74776f]">{loading ? 'Đang tải bản dịch…' : `${rows.length} cặp nội dung · ${Object.keys(languageOverrides).length} bản tiếng Việt đã chỉnh sửa`}</p></div><input className="min-h-10 rounded-lg border border-[#dedbd0] bg-[#fcfbf7] px-3.5 font-body text-sm sm:w-80" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo Tiếng Việt, Tiếng Anh hoặc mã khóa…" aria-label="Tìm nội dung ngôn ngữ" /></div>
+      {message && <p className="m-5 rounded-xl border border-[#e6e2d7] bg-[#fcfbf7] px-4 py-3 font-body text-sm text-[#62655f]" role="status">{message}</p>}
+      <div className="overflow-x-auto"><table className="min-w-[820px] w-full text-left"><thead className="bg-[#fcfbf7]"><tr><th className="px-4 py-3 font-body text-sm font-semibold">STT</th><th className="px-4 py-3 font-body text-sm font-semibold">Tiếng Việt</th><th className="px-4 py-3 font-body text-sm font-semibold">Tiếng Anh · bản gốc</th><th className="px-4 py-3 font-body text-sm font-semibold">Mã khóa / nhóm</th><th className="px-4 py-3 text-right font-body text-sm font-semibold">Thao tác</th></tr></thead><tbody>{rows.map((row, index) => <tr className="border-t border-[#eeeae0]" key={row.key}><td className="px-4 py-3 font-body text-sm text-[#74776f]">{index + 1}</td><td className="px-4 py-3 font-body text-sm">{row.vietnamese}</td><td className="px-4 py-3 font-body text-sm">{row.english}</td><td className="px-4 py-3 font-body text-xs text-[#74776f]"><span className="block font-medium text-[#30352f]">{row.key}</span>{row.category}</td><td className="px-4 py-3 text-right"><button className="admin-icon-action" type="button" onClick={openVisualMode} aria-label={`Xem vị trí hiển thị của ${row.english}`} title="Xem trực quan"><i className="bi bi-eye" aria-hidden="true" /></button></td></tr>)}</tbody></table></div>
+      {!rows.length && <p className="px-5 py-12 text-center font-body text-sm text-[#74776f]">Không tìm thấy nội dung phù hợp.</p>}
+    </section>}
+  </AdminListShell>
+}
+
 function AdminCustomCssPage() {
+  const [baseCustomCss, setBaseCustomCss] = useState('')
   const [customerCss, setCustomerCss] = useState('')
   const [adminCss, setAdminCss] = useState('')
   const [savedCustomerCss, setSavedCustomerCss] = useState('')
@@ -6177,23 +6367,89 @@ function AdminCustomCssPage() {
   const [showHistory, setShowHistory] = useState(false)
   const [message, setMessage] = useState('')
   const [fullscreenPane, setFullscreenPane] = useState<'workspace' | 'editor' | 'preview' | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchMatchIndex, setSearchMatchIndex] = useState(-1)
+  const [wrapLines, setWrapLines] = useState(true)
   const workspaceRef = useRef<HTMLElement | null>(null)
   const editorPaneRef = useRef<HTMLElement | null>(null)
   const previewPaneRef = useRef<HTMLElement | null>(null)
   const previewRef = useRef<HTMLIFrameElement | null>(null)
+  const editorRef = useRef<HTMLTextAreaElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const [visualLineRows, setVisualLineRows] = useState<number[]>([1])
   const cssValue = activeType === 'customer' ? customerCss : adminCss
+  const searchMatches: number[] = []
+  if (searchQuery) {
+    const needle = searchQuery.toLocaleLowerCase()
+    let offset = 0
+    for (const line of cssValue.split('\n')) {
+      const matchOnLine = line.toLocaleLowerCase().indexOf(needle)
+      if (matchOnLine !== -1) searchMatches.push(offset + matchOnLine)
+      offset += line.length + 1
+    }
+  }
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    const updateRows = () => {
+      if (!wrapLines) { setVisualLineRows(Array(Math.max(1, cssValue.split('\n').length)).fill(1)); return }
+      const style = window.getComputedStyle(editor)
+      const canvas = document.createElement('canvas')
+      const context = canvas.getContext('2d')
+      if (context) context.font = style.font
+      const charWidth = context?.measureText('M').width || 8
+      const columns = Math.max(1, Math.floor((editor.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / charWidth))
+      const rows = cssValue.split('\n').map((line) => {
+        const expandedLength = line.replace(/\t/g, '  ').length
+        return Math.max(1, Math.ceil(expandedLength / columns))
+      })
+      setVisualLineRows((current) => current.length === rows.length && current.every((count, index) => count === rows[index]) ? current : rows)
+    }
+    updateRows()
+    const observer = new ResizeObserver(updateRows)
+    observer.observe(editor)
+    return () => observer.disconnect()
+  }, [cssValue, wrapLines])
+  useEffect(() => { setSearchMatchIndex(searchMatches.length ? 0 : -1) }, [searchQuery, cssValue, activeType])
+  useEffect(() => {
+    const position = searchMatches[searchMatchIndex]
+    const editor = editorRef.current
+    if (position === undefined || !editor) return
+    editor.setSelectionRange(position, position + searchQuery.length)
+    const highlightLayer = editor.parentElement?.querySelector('.admin-custom-css-highlight-layer')
+    const activeMark = highlightLayer?.querySelector('.admin-custom-css-match.is-active')
+    if (highlightLayer instanceof HTMLElement && activeMark instanceof HTMLElement) {
+      const markRect = activeMark.getBoundingClientRect()
+      const layerRect = highlightLayer.getBoundingClientRect()
+      editor.scrollTop = Math.max(0, markRect.top - layerRect.top + highlightLayer.scrollTop - 48)
+      editor.scrollLeft = Math.max(0, markRect.left - layerRect.left + highlightLayer.scrollLeft - 40)
+    } else {
+      const line = cssValue.slice(0, position).split('\n').length - 1
+      const visualRowsBeforeMatch = visualLineRows.slice(0, line).reduce((sum, rows) => sum + rows, 0)
+      editor.scrollTop = Math.max(0, visualRowsBeforeMatch * 24)
+    }
+    const gutter = editor.parentElement?.previousElementSibling
+    if (gutter instanceof HTMLElement) gutter.scrollTop = editor.scrollTop
+    if (highlightLayer instanceof HTMLElement) { highlightLayer.scrollTop = editor.scrollTop; highlightLayer.scrollLeft = editor.scrollLeft }
+  }, [searchMatchIndex, searchMatches.length, searchQuery, cssValue, visualLineRows])
+  const normalizeCustomCss = (saved: string, base = baseCustomCss) => {
+    if (!saved.trim()) return base
+    if (saved === base || saved.startsWith(`${base}\n`)) return saved
+    return `${base.trimEnd()}\n\n/* Bản ghi đè đã lưu trước đây */\n${saved}`
+  }
 
   const applyPreviewCss = () => {
     const doc = previewRef.current?.contentDocument
     if (!doc) return
     let style = doc.getElementById('linery-custom-css-live-preview') as HTMLStyleElement | null
     if (!style) { style = doc.createElement('style'); style.id = 'linery-custom-css-live-preview'; doc.head.appendChild(style) }
-    style.textContent = cssValue
+    style.textContent = prepareCustomCssForRuntime(cssValue)
   }
-  const applySettingsRows = (rows: AdminSiteSettingRow[]) => {
+  const applySettingsRows = (rows: AdminSiteSettingRow[], base = baseCustomCss) => {
     const stored = rows.find((row) => row.settingKey === 'custom_css' && row.language === 'all')?.valueJson
-    const nextCustomer = typeof stored?.customer === 'string' ? stored.customer : ''
-    const nextAdmin = typeof stored?.admin === 'string' ? stored.admin : ''
+    const nextCustomer = normalizeCustomCss(typeof stored?.customer === 'string' ? stored.customer : '', base)
+    const nextAdmin = normalizeCustomCss(typeof stored?.admin === 'string' ? stored.admin : '', base)
     setCustomerCss(nextCustomer)
     setAdminCss(nextAdmin)
     setSavedCustomerCss(nextCustomer)
@@ -6207,7 +6463,11 @@ function AdminCustomCssPage() {
 
   useEffect(() => {
     let active = true
-    void loadAdminSiteSettings().then((rows) => { if (active) applySettingsRows(rows) })
+    void Promise.all([import('./custom.css?raw'), loadAdminSiteSettings()]).then(([baseModule, rows]) => {
+      if (!active) return
+      setBaseCustomCss(baseModule.default)
+      applySettingsRows(rows, baseModule.default)
+    })
       .catch((reason: unknown) => setMessage(reason instanceof Error ? reason.message : 'Không tải được CSS đã lưu.'))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -6219,6 +6479,15 @@ function AdminCustomCssPage() {
     return () => window.removeEventListener('keydown', exitOnEscape)
   }, [])
   const toggleFullscreen = (target: 'workspace' | 'editor' | 'preview') => setFullscreenPane((current) => current === target ? null : target)
+  const moveSearchMatch = (direction: -1 | 1) => {
+    if (!searchMatches.length) return
+    setSearchMatchIndex((current) => (current + direction + searchMatches.length) % searchMatches.length)
+  }
+  const toggleSearch = () => {
+    if (searchOpen) { setSearchOpen(false); setSearchQuery(''); setSearchMatchIndex(-1); return }
+    setSearchOpen(true)
+    window.setTimeout(() => searchInputRef.current?.focus(), 0)
+  }
 
   const saveCss = async (nextCustomer = customerCss, nextAdmin = adminCss, action: 'save' | 'restore' = 'save', restoredFrom = '') => {
     const customerChanges = makeCustomCssDiff(savedCustomerCss, nextCustomer)
@@ -6270,7 +6539,7 @@ function AdminCustomCssPage() {
   }
   const restoreRevision = async (revision: CustomCssRevision) => {
     if (!window.confirm(`Phục hồi bản lưu lúc ${new Date(revision.savedAt).toLocaleString('vi-VN')}? CSS hiện tại sẽ được thay bằng phiên bản này và tạo thêm một mốc lịch sử.`)) return
-    await saveCss(revision.customer, revision.admin, 'restore', revision.savedAt)
+    await saveCss(normalizeCustomCss(revision.customer), normalizeCustomCss(revision.admin), 'restore', revision.savedAt)
   }
   const deleteRevision = async (revision: CustomCssRevision) => {
     if (!window.confirm(`Xóa bản lưu lúc ${new Date(revision.savedAt).toLocaleString('vi-VN')} khỏi lịch sử?`)) return
@@ -6285,16 +6554,16 @@ function AdminCustomCssPage() {
 
   return <AdminShell title="Custom CSS" section="HỆ THỐNG">
     <section ref={workspaceRef} className={`admin-custom-css-workspace overflow-hidden rounded-2xl border border-[#e6e2d7] bg-white shadow-[0_8px_24px_rgba(31,42,36,.035)] ${fullscreenPane === 'workspace' ? 'is-fullscreen' : ''}`}>
-      <div className="flex flex-col gap-4 border-b border-[#e6e2d7] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div><h2 className="font-body text-lg font-semibold">Chỉnh giao diện bằng CSS</h2><p className="mt-1 font-body text-sm text-[#74776f]">Tệp custom.css dùng làm CSS nền. Mã nhập ở đây được nạp sau để ghi đè và có thể phục hồi từ lịch sử.</p></div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn vùng và lưu CSS">
+      <div className="admin-custom-css-header flex flex-col gap-4 border-b border-[#e6e2d7] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="admin-custom-css-heading flex items-center gap-2"><h2 className="font-body text-lg font-semibold">Chỉnh giao diện bằng CSS</h2><AdminInfoTooltip label="Cách hoạt động của CSS tùy chỉnh" text="Đây là toàn bộ CSS giao diện đang dùng. Khi lưu, nội dung được áp dụng sau CSS gốc để ghi đè; tệp CSS gốc trong mã nguồn không bị sửa. Có thể phục hồi bản trước trong Lịch sử lưu." /></div>
+        <div className="admin-custom-css-actions flex flex-wrap items-center gap-2" role="group" aria-label="Chọn vùng và lưu CSS">
           <div className="flex shrink-0 items-center gap-2" role="tablist" aria-label="Khu vực CSS">
-            <button className={`inline-flex min-h-10 items-center justify-center rounded-full border px-4 font-body text-sm ${activeType === 'customer' ? 'border-[var(--color-olive)] bg-[#f6f5ed] font-semibold text-[var(--color-olive-dark)]' : 'border-[#dedbd0] bg-white'}`} type="button" role="tab" aria-selected={activeType === 'customer'} onClick={() => setActiveType('customer')}>Trang khách hàng</button>
-            <button className={`inline-flex min-h-10 items-center justify-center rounded-full border px-4 font-body text-sm ${activeType === 'admin' ? 'border-[var(--color-olive)] bg-[#f6f5ed] font-semibold text-[var(--color-olive-dark)]' : 'border-[#dedbd0] bg-white'}`} type="button" role="tab" aria-selected={activeType === 'admin'} onClick={() => setActiveType('admin')}>Trang quản trị</button>
+            <button className={`admin-custom-css-area-tab inline-flex min-h-10 items-center justify-center gap-2 rounded-full border px-4 font-body text-sm ${activeType === 'customer' ? 'border-[var(--color-olive)] bg-[#f6f5ed] font-semibold text-[var(--color-olive-dark)]' : 'border-[#dedbd0] bg-white'}`} type="button" role="tab" aria-label="Trang khách hàng" title="Trang khách hàng" aria-selected={activeType === 'customer'} onClick={() => setActiveType('customer')}><i className="bi bi-globe2" aria-hidden="true" /><span className="admin-custom-css-button-label">Trang khách hàng</span></button>
+            <button className={`admin-custom-css-area-tab inline-flex min-h-10 items-center justify-center gap-2 rounded-full border px-4 font-body text-sm ${activeType === 'admin' ? 'border-[var(--color-olive)] bg-[#f6f5ed] font-semibold text-[var(--color-olive-dark)]' : 'border-[#dedbd0] bg-white'}`} type="button" role="tab" aria-label="Trang quản trị" title="Trang quản trị" aria-selected={activeType === 'admin'} onClick={() => setActiveType('admin')}><i className="bi bi-gear" aria-hidden="true" /><span className="admin-custom-css-button-label">Trang quản trị</span></button>
           </div>
-          <button className="admin-header-action inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#dedbd0] bg-white px-3.5 font-body text-sm" type="button" onClick={() => setShowHistory((visible) => !visible)} aria-expanded={showHistory}><i className="bi bi-clock-history" aria-hidden="true" />Lịch sử lưu{revisions.length > 0 ? ` (${revisions.length})` : ''}</button>
-          <button className="admin-primary-action inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[var(--color-olive)] px-4 font-body text-sm font-medium text-white disabled:opacity-60" type="button" disabled={loading || saving} onClick={() => void saveCss()}><i className={`bi ${saving ? 'bi-arrow-repeat animate-spin' : 'bi-save2'}`} aria-hidden="true" />{saving ? 'Đang lưu…' : 'Lưu CSS'}</button>
-          <button className="admin-icon-action" type="button" onClick={() => toggleFullscreen('workspace')} aria-label={fullscreenPane === 'workspace' ? 'Thu nhỏ công cụ' : 'Phóng to công cụ'} title={fullscreenPane === 'workspace' ? 'Thu nhỏ công cụ' : 'Phóng to công cụ'}><i className={`bi ${fullscreenPane === 'workspace' ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} aria-hidden="true" /></button>
+          <button className="admin-custom-css-toolbar-action admin-header-action inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#dedbd0] bg-white px-3.5 font-body text-sm" type="button" onClick={() => setShowHistory((visible) => !visible)} aria-label="Lịch sử lưu" title="Lịch sử lưu" aria-expanded={showHistory}><i className="bi bi-clock-history" aria-hidden="true" /><span className="admin-custom-css-button-label">Lịch sử lưu{revisions.length > 0 ? ` (${revisions.length})` : ''}</span></button>
+          <button className="admin-custom-css-toolbar-action admin-primary-action inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[var(--color-olive)] px-4 font-body text-sm font-medium text-white disabled:opacity-60" type="button" aria-label={saving ? 'Đang lưu CSS' : 'Lưu CSS'} title={saving ? 'Đang lưu CSS' : 'Lưu CSS'} disabled={loading || saving} onClick={() => void saveCss()}><i className={`bi ${saving ? 'bi-arrow-repeat animate-spin' : 'bi-save2'}`} aria-hidden="true" /><span className="admin-custom-css-button-label">{saving ? 'Đang lưu…' : 'Lưu CSS'}</span></button>
+          <button className="admin-custom-css-workspace-fullscreen admin-icon-action" type="button" onClick={() => toggleFullscreen('workspace')} aria-label={fullscreenPane === 'workspace' ? 'Thu nhỏ công cụ' : 'Phóng to công cụ'} title={fullscreenPane === 'workspace' ? 'Thu nhỏ công cụ' : 'Phóng to công cụ'}><i className={`bi ${fullscreenPane === 'workspace' ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} aria-hidden="true" /></button>
         </div>
       </div>
       {showHistory && <section className="admin-custom-css-history border-b border-[#e6e2d7] bg-[#fcfbf7] p-4 sm:p-5" aria-label="Lịch sử lưu CSS">
@@ -6316,17 +6585,20 @@ function AdminCustomCssPage() {
           </article>
         })}</div> : <p className="rounded-xl border border-dashed border-[#dedbd0] bg-white p-6 text-center font-body text-sm text-[#74776f]">Chưa có bản lưu nào trong lịch sử.</p>}
       </section>}
-      <div className="admin-custom-css-columns grid min-h-[640px] lg:grid-cols-2">
-        <section ref={editorPaneRef} className={`admin-custom-css-pane flex min-h-[500px] flex-col border-b border-[#e6e2d7] lg:border-b-0 lg:border-r ${fullscreenPane === 'editor' ? 'is-fullscreen' : ''}`} aria-label="Trình chỉnh sửa CSS">
-          <div className="flex items-center justify-between border-b border-[#eeeae0] bg-[#fcfbf7] px-4 py-3"><span className="font-body text-sm font-semibold">custom.css · {activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}</span><button className="admin-icon-action" type="button" onClick={() => toggleFullscreen('editor')} aria-label={fullscreenPane === 'editor' ? 'Thu nhỏ trình sửa mã' : 'Phóng to trình sửa mã'} title={fullscreenPane === 'editor' ? 'Thu nhỏ trình sửa mã' : 'Phóng to trình sửa mã'}><i className={`bi ${fullscreenPane === 'editor' ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} aria-hidden="true" /></button></div>
-          {loading ? <p className="p-5 font-body text-sm text-[#74776f]">Đang tải nội dung đã lưu…</p> : <textarea className="min-h-[460px] w-full flex-1 resize-y bg-[#fcfbf7] p-4 font-mono text-[13px] leading-6 text-[#28332f] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgba(155,148,47,.25)]" spellCheck={false} aria-label={`CSS ghi đè ${activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}`} value={cssValue} onChange={(event) => activeType === 'customer' ? setCustomerCss(event.target.value) : setAdminCss(event.target.value)} placeholder={'/* CSS bổ sung sẽ ghi đè custom.css nền */\n.book-card {\n  border-radius: 12px;\n}'} />}
+      <div className="admin-custom-css-columns grid lg:grid-cols-2">
+        <section ref={editorPaneRef} className={`admin-custom-css-pane flex min-w-0 flex-col border-b border-[#e6e2d7] lg:border-b-0 lg:border-r ${fullscreenPane === 'editor' ? 'is-fullscreen' : ''}`} aria-label="Trình chỉnh sửa CSS">
+          <div className="admin-custom-css-editor-toolbar flex items-center justify-between gap-2 border-b border-[#eeeae0] bg-[#fcfbf7] px-4 py-2.5"><span className="min-w-0 truncate font-body text-sm font-semibold">custom.css · {activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}</span><div className="admin-custom-css-editor-tools flex shrink-0 items-center gap-2">{searchOpen && <div className="admin-custom-css-search-box flex items-center gap-1 rounded-full border border-[#dedbd0] bg-white px-2"><input ref={searchInputRef} className="admin-custom-css-search-input w-40 border-0 bg-transparent px-1 py-1 font-body text-sm outline-none" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); moveSearchMatch(event.shiftKey ? -1 : 1) } if (event.key === 'Escape') toggleSearch() }} placeholder="Tìm trong mã CSS" aria-label="Tìm trong mã CSS" /><span className="min-w-10 text-center font-body text-xs text-[#74776f]" aria-live="polite">{searchMatches.length ? `${searchMatchIndex + 1}/${searchMatches.length}` : '0/0'}</span><button className="admin-custom-css-search-nav" type="button" onClick={() => moveSearchMatch(-1)} disabled={!searchMatches.length} aria-label="Kết quả trước" title="Kết quả trước"><i className="bi bi-chevron-up" aria-hidden="true" /></button><button className="admin-custom-css-search-nav" type="button" onClick={() => moveSearchMatch(1)} disabled={!searchMatches.length} aria-label="Kết quả tiếp theo" title="Kết quả tiếp theo"><i className="bi bi-chevron-down" aria-hidden="true" /></button></div>}<button className="admin-icon-action" type="button" onClick={toggleSearch} aria-label={searchOpen ? 'Đóng tìm kiếm mã' : 'Tìm trong mã CSS'} title={searchOpen ? 'Đóng tìm kiếm mã' : 'Tìm trong mã CSS'}><i className={`bi ${searchOpen ? 'bi-x-lg' : 'bi-search'}`} aria-hidden="true" /></button><button className="admin-icon-action" type="button" onClick={() => setWrapLines((current) => !current)} aria-label={wrapLines ? 'Tắt xuống dòng tự động' : 'Bật xuống dòng tự động'} title={wrapLines ? 'Tắt xuống dòng tự động' : 'Bật xuống dòng tự động'} aria-pressed={wrapLines}><i className="bi bi-text-wrap" aria-hidden="true" /></button><button className="admin-icon-action" type="button" onClick={() => toggleFullscreen('editor')} aria-label={fullscreenPane === 'editor' ? 'Thu nhỏ trình sửa mã' : 'Phóng to trình sửa mã'} title={fullscreenPane === 'editor' ? 'Thu nhỏ trình sửa mã' : 'Phóng to trình sửa mã'}><i className={`bi ${fullscreenPane === 'editor' ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} aria-hidden="true" /></button></div></div>
+          {loading ? <p className="p-5 font-body text-sm text-[#74776f]">Đang tải nội dung đã lưu…</p> : <div className="admin-custom-css-editor" aria-label="Trình soạn CSS có số dòng">
+            <AdminCustomCssLineNumbers rowCounts={visualLineRows} />
+            <div className="admin-custom-css-code-surface"><AdminCustomCssHighlightLayer code={cssValue} query={searchQuery} wrapLines={wrapLines} activeMatch={searchMatches[searchMatchIndex]} /><textarea ref={editorRef} className={`admin-custom-css-code ${wrapLines ? 'is-wrapped' : ''}`} wrap={wrapLines ? 'soft' : 'off'} spellCheck={false} aria-label={`CSS ghi đè ${activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}`} value={cssValue} onScroll={(event) => { const gutter = event.currentTarget.parentElement?.previousElementSibling; if (gutter instanceof HTMLElement) gutter.scrollTop = event.currentTarget.scrollTop; const highlightLayer = event.currentTarget.previousElementSibling; if (highlightLayer instanceof HTMLElement) { highlightLayer.scrollTop = event.currentTarget.scrollTop; highlightLayer.scrollLeft = event.currentTarget.scrollLeft } }} onChange={(event) => activeType === 'customer' ? setCustomerCss(event.target.value) : setAdminCss(event.target.value)} placeholder={'/* CSS bổ sung sẽ ghi đè custom.css nền */\n.book-card {\n  border-radius: 12px;\n}'} /></div>
+          </div>}
         </section>
-        <section ref={previewPaneRef} className={`admin-custom-css-pane flex min-h-[500px] flex-col bg-[#f6f7f5] ${fullscreenPane === 'preview' ? 'is-fullscreen' : ''}`} aria-label="Xem trước giao diện">
+        <section ref={previewPaneRef} className={`admin-custom-css-pane flex min-w-0 flex-col bg-[#f6f7f5] ${fullscreenPane === 'preview' ? 'is-fullscreen' : ''}`} aria-label="Xem trước giao diện">
           <div className="flex items-center justify-between border-b border-[#e6e2d7] bg-white px-4 py-3"><span className="font-body text-sm font-semibold">Xem trước · {activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}</span><div className="flex items-center gap-2"><button className="admin-icon-action" type="button" aria-label="Tải lại khung xem trước" title="Tải lại khung xem trước" onClick={() => { if (previewRef.current) previewRef.current.src = activeType === 'customer' ? '/' : '/admin/books' }}><i className="bi bi-arrow-clockwise" aria-hidden="true" /></button><button className="admin-icon-action" type="button" onClick={() => toggleFullscreen('preview')} aria-label={fullscreenPane === 'preview' ? 'Thu nhỏ khung xem trước' : 'Phóng to khung xem trước'} title={fullscreenPane === 'preview' ? 'Thu nhỏ khung xem trước' : 'Phóng to khung xem trước'}><i className={`bi ${fullscreenPane === 'preview' ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen'}`} aria-hidden="true" /></button></div></div>
-          <iframe ref={previewRef} key={activeType} className="min-h-[460px] w-full flex-1 border-0 bg-white" title={`Xem trước ${activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}`} src={activeType === 'customer' ? '/' : '/admin/books'} onLoad={applyPreviewCss} />
+          <iframe ref={previewRef} key={activeType} className="w-full min-h-0 flex-1 border-0 bg-white" title={`Xem trước ${activeType === 'customer' ? 'trang khách hàng' : 'trang quản trị'}`} src={activeType === 'customer' ? '/' : '/admin/books'} onLoad={applyPreviewCss} />
         </section>
       </div>
-      <div className="flex flex-col gap-3 border-t border-[#e6e2d7] bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><p className="font-body text-xs leading-5 text-[#74776f]">custom.css nền được nạp trước; CSS đã lưu được áp dụng phía sau. Mỗi mốc lịch sử ghi thời gian và các dòng đã thêm hoặc xóa.</p>{message && <p className="font-body text-sm text-[#62655f]" role="status">{message}</p>}</div>
+      <div className="flex flex-col gap-3 border-t border-[#e6e2d7] bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">{message && <p className="font-body text-sm text-[#62655f]" role="status">{message}</p>}</div>
     </section>
   </AdminShell>
 }
@@ -7922,6 +8194,7 @@ function AdminDashboard() {
   if (window.location.pathname === '/admin/books/new') return <AdminBookCreatePageV2 />
   if (window.location.pathname.startsWith('/admin/books/edit/')) return <AdminBookCreatePageV2 editId={window.location.pathname.split('/').pop() ?? ''} />
   if (window.location.pathname.startsWith('/admin/books/report/')) return <AdminBookReportPageV4 bookId={window.location.pathname.split('/').pop() ?? ''} />
+  if (window.location.pathname === '/admin/languages') return <AdminLanguagePage />
   if (window.location.pathname === '/admin/books/categories/new') return <AdminCategoryCreatePageRemote />
   if (window.location.pathname === '/admin/books/categories/types') return <AdminTaxonomyKindOptionsPage />
   if (window.location.pathname === '/admin/books/tags') return <AdminBookTagsPage />
@@ -8014,8 +8287,8 @@ function AdminDashboard() {
 }
 
 export function App() {
-  const [welcomeOpen, setWelcomeOpen] = useState(() => isEnhancedVariant && window.localStorage.getItem(welcomeStorageKey) !== 'true')
-  const [language, setLanguage] = useState<'en' | 'vi'>(() => window.localStorage.getItem('linery-language') === 'vi' ? 'vi' : 'en')
+  const [welcomeOpen, setWelcomeOpen] = useState(() => isEnhancedVariant && !new URLSearchParams(window.location.search).has('previewLang') && window.localStorage.getItem(welcomeStorageKey) !== 'true')
+  const [language, setLanguage] = useState<'en' | 'vi'>(() => new URLSearchParams(window.location.search).get('previewLang') === 'vi' ? 'vi' : new URLSearchParams(window.location.search).get('previewLang') === 'en' ? 'en' : window.localStorage.getItem('linery-language') === 'vi' ? 'vi' : 'en')
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState<View>(() => getViewFromPath(window.location.pathname, window.location.hash))
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -8076,9 +8349,48 @@ export function App() {
 
   useEffect(() => {
     let active = true
-    void loadPublicSiteSettings().then((settings) => { if (active && settings) setPublicSiteSettings(settings) }).catch(() => undefined)
+    void loadPublicSiteSettings().then((settings) => {
+      if (!active || !settings) return
+      const stored = settings.language_overrides?.enToVi
+      liveLanguageOverrides = { ...baselineLanguageOverrides, ...(stored && typeof stored === 'object' ? stored as LanguageOverrideMap : {}) }
+      setPublicSiteSettings(settings)
+    }).catch(() => undefined)
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (view === 'admin') return
+    const settingsOverrides = publicSiteSettings.language_overrides?.enToVi
+    const translations = { ...baselineLanguageOverrides, ...(settingsOverrides && typeof settingsOverrides === 'object' ? settingsOverrides as LanguageOverrideMap : liveLanguageOverrides) }
+    liveLanguageOverrides = translations
+    const apply = (root: Node) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node: Node | null
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement
+        if (!parent || parent.closest('script,style,textarea,input,select,option,code,pre,[contenteditable="true"]')) continue
+        const raw = node.nodeValue ?? ''
+        const value = raw.trim()
+        if (!value) continue
+        const normalizedValue = value.toLocaleLowerCase()
+        const pair = Object.entries(translations).find(([english, vietnamese]) => english.toLocaleLowerCase() === normalizedValue || vietnamese.toLocaleLowerCase() === normalizedValue)
+        if (!pair) continue
+        const target = language === 'vi' ? pair[1] : pair[0]
+        if (target !== value) {
+          const leading = raw.match(/^\s*/)?.[0] ?? ''
+          const trailing = raw.match(/\s*$/)?.[0] ?? ''
+          node.nodeValue = `${leading}${target}${trailing}`
+        }
+      }
+    }
+    apply(document.body)
+    const observer = new MutationObserver((records) => records.forEach((record) => {
+      if (record.type === 'characterData' && record.target.parentNode) apply(record.target.parentNode)
+      else record.addedNodes.forEach((node) => apply(node))
+    }))
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+    return () => observer.disconnect()
+  }, [language, publicSiteSettings, view])
 
   useEffect(() => {
     const handleCustomCssUpdate = (event: Event) => {
@@ -8088,6 +8400,17 @@ export function App() {
     }
     window.addEventListener('linery:custom-css-updated', handleCustomCssUpdate)
     return () => window.removeEventListener('linery:custom-css-updated', handleCustomCssUpdate)
+  }, [])
+
+  useEffect(() => {
+    const handleLanguageOverrideUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ enToVi: LanguageOverrideMap }>).detail
+      if (!detail?.enToVi) return
+      liveLanguageOverrides = detail.enToVi
+      setPublicSiteSettings((current) => ({ ...current, language_overrides: { enToVi: detail.enToVi } }))
+    }
+    window.addEventListener('linery:language-overrides-updated', handleLanguageOverrideUpdate)
+    return () => window.removeEventListener('linery:language-overrides-updated', handleLanguageOverrideUpdate)
   }, [])
 
   useEffect(() => {
@@ -8101,7 +8424,7 @@ export function App() {
       return
     }
     if (!style) { style = document.createElement('style'); style.id = styleId; document.head.appendChild(style) }
-    style.textContent = css
+    style.textContent = prepareCustomCssForRuntime(css)
     return () => { style?.remove() }
   }, [publicSiteSettings, view])
 
