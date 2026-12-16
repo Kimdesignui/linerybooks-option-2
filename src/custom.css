@@ -453,7 +453,8 @@ body[data-admin-module="/admin/news"] .admin-shell main section:first-of-type > 
   .admin-shell .admin-sidebar { position: sticky; top: 0; height: 100vh; max-height: 100vh; overflow: hidden; }
   .admin-shell .admin-sidebar > nav { min-height: 0; }
 }
-.admin-sidebar-collapse { position: fixed; top: 18px; left: 204px; z-index: 10000; display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 1px solid #dedbd0; border-radius: 50%; background: #fff; color: var(--color-ink); box-shadow: 0 2px 8px rgba(31,42,36,.16); cursor: pointer; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.admin-sidebar-collapse { position: fixed; top: 14px; left: 224px; z-index: 10000; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 1px solid #dedbd0; border-radius: 50%; background: #fff; color: var(--color-ink); box-shadow: 0 2px 8px rgba(31,42,36,.16); cursor: pointer; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+.admin-shell .admin-header { padding-left: 16px; }
 .admin-sidebar-collapse:hover, .admin-sidebar-collapse:focus-visible { border-color: var(--color-olive); background: var(--color-olive); color: #fff; }
 .admin-shell.admin-sidebar-collapsed .admin-sidebar { width: 72px; }
 .admin-shell.admin-sidebar-collapsed .admin-sidebar > div:first-child { justify-content: center; padding-inline: 0; }
@@ -490,7 +491,7 @@ body[data-admin-module="/admin/news"] .admin-shell main section:first-of-type > 
 .admin-shell.admin-sidebar-collapsed .admin-sidebar nav button > span > i { flex: none; font-size: 15px; }
 .admin-shell.admin-sidebar-collapsed .admin-sidebar nav button .admin-sidebar-label,
 .admin-shell.admin-sidebar-collapsed .admin-sidebar nav button .admin-sidebar-chevron { display: none; }
-.admin-shell.admin-sidebar-collapsed .admin-sidebar-collapse { top: 18px; left: 36px; }
+.admin-shell.admin-sidebar-collapsed .admin-sidebar-collapse { top: 14px; left: 56px; }
 .admin-shell header { position: sticky; top: 0; z-index: 20; }
 .admin-form-actions {
   display: flex;
