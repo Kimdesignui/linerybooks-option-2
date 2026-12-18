@@ -59,6 +59,12 @@ Project đang dùng đã có baseline này; verifier (bộ kiểm tra tự độ
    - tạo ma trận role/permission cho `Super Admin`, `Admin quản trị hệ thống`, `Nhân viên kinh doanh` và `Biên tập viên`;
    - nâng cấp `admin_users`, cấp RPC gán/đổi/gỡ vai trò và trả quyền của phiên đăng nhập;
    - chạy sau khi tài khoản Supabase Auth đầu tiên đã có trong `admin_users`.
+26. `202612170001_add_html_news_content_type.sql`
+   - cho phép `news_posts.content_type` nhận thêm giá trị `html`;
+   - cần áp dụng trên cơ sở dữ liệu Supabase trước khi lưu bài HTML nhúng, nếu không sẽ gặp lỗi `news_posts_content_type_check`.
+27. `202612170002_news_html_header_visibility.sql`
+   - thêm lựa chọn bật/tắt nhãn loại bài, tiêu đề và mô tả trên trang HTML nhúng;
+   - giữ nguyên tiêu đề và mô tả riêng trong metadata để công cụ tìm kiếm tiếp tục đọc khi phần hiển thị bị tắt.
 
 Các file đều dùng `if not exists`, `create or replace` và `on conflict` ở các điểm cần thiết để có thể chạy lại an toàn. Không chọn “Run without RLS”; nếu Supabase hiện cảnh báo, chọn “Run and enable RLS”.
 

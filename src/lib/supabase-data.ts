@@ -71,13 +71,14 @@ export type PublicNewsPost = {
   excerptVi: string
   body: string[]
   bodyVi: string[]
-  contentType: 'news' | 'emagazine'
+  contentType: 'news' | 'emagazine' | 'html'
   byline: string
   blocks: PublicNewsBlock[]
   blocksVi: PublicNewsBlock[]
   isFeatured?: boolean
   showOnHomepage?: boolean
   showOnNewsListing?: boolean
+  showHtmlHeader?: boolean
   isPublished?: boolean
   displayFormat?: 'standard' | 'video'
   seoTitle?: string
@@ -95,7 +96,7 @@ export type AdminNewsPost = PublicNewsPost & {
 
 export type PublicNewsBlock = {
   id: string
-  type: 'paragraph' | 'heading' | 'image' | 'quote'
+  type: 'paragraph' | 'heading' | 'image' | 'quote' | 'list'
   content: string
   image: string
   alt: string
@@ -107,7 +108,7 @@ export type PublicNewsBlock = {
 
 export type NewsPostWritePayload = {
   slug: string
-  contentType: 'news' | 'emagazine'
+  contentType: 'news' | 'emagazine' | 'html'
   title: string
   titleVi: string
   kicker?: string
@@ -129,6 +130,7 @@ export type NewsPostWritePayload = {
   isFeatured?: boolean
   showOnHomepage?: boolean
   showOnNewsListing?: boolean
+  showHtmlHeader?: boolean
   displayFormat?: 'standard' | 'video'
   isPublished?: boolean
 }
@@ -178,6 +180,8 @@ export type PublicBanner = {
   publicUrl: string
   sortOrder: number
   displayMode: string
+  captionEn?: string
+  captionVi?: string
 }
 
 export type PublicSiteSettings = Record<string, Record<string, unknown>>
@@ -976,7 +980,7 @@ export async function createAdminMediaAsset(file: File, assetType: string, altTe
   const extension = requestedParts.length > 1 ? requestedParts.pop() : file.name.split('.').pop()
   const baseName = requestedParts.join('.').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, (letter) => letter === 'Đ' ? 'D' : 'd').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 100) || 'media'
   const safeName = `${baseName}${extension ? `.${extension.toLowerCase().replace(/[^a-z0-9]/g, '')}` : ''}`
-  const storagePath = `media/${safeName}`
+  const storagePath = `media/${crypto.randomUUID()}-${safeName}`
   const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: file.type, upsert: false })
   if (upload.error) throw upload.error
   const publicUrl = supabase.storage.from('site-media').getPublicUrl(storagePath).data.publicUrl
@@ -1035,7 +1039,7 @@ export async function checkRemoteAdminAccess(): Promise<{ allowed: boolean; emai
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
   if (sessionError) return { allowed: false, error: sessionError.message }
   const user = sessionData.session?.user
-  if (!user) return { allowed: false, error: 'Vui lòng đăng nhập tài khoản quản trị.' }
+  if (!user) return { allowed: false }
   const { data, error } = await supabase.rpc('admin_get_my_access')
   if (error) return { allowed: false, email: user.email ?? undefined, error: error.message }
   const row = Array.isArray(data) ? data[0] : data
@@ -1697,6 +1701,17 @@ let publicCatalogPromise: Promise<PublicCatalogProduct[] | null> | null = null
 let adminCatalogPromise: Promise<PublicCatalogProduct[] | null> | null = null
 let publicCreatorsPromise: Promise<PublicCreatorProfile[] | null> | null = null
 let publicNewsPromise: Promise<PublicNewsPost[] | null> | null = null
+const publicNewsUpdatedStorageKey = 'linery-public-news-updated'
+
+export const invalidatePublicNewsPostCache = () => {
+  publicNewsPromise = null
+}
+
+const announcePublicNewsPostUpdate = () => {
+  invalidatePublicNewsPostCache()
+  if (typeof window === 'undefined') return
+  try { window.localStorage.setItem(publicNewsUpdatedStorageKey, String(Date.now())) } catch { /* cross-tab refresh is best effort */ }
+}
 
 const publicCatalogCacheKey = 'linery-public-catalog-v2'
 const adminCatalogCacheKey = 'linery-admin-catalog-v1'
@@ -1963,7 +1978,7 @@ export async function loadPublicNewsPosts(): Promise<PublicNewsPost[] | null> {
     const grouped = blocksByPost.get(postId) ?? { en: [], vi: [] }
     const block: PublicNewsBlock = {
       id: String(row.id ?? `${postId}-${row.sort_order}`),
-      type: (['paragraph', 'heading', 'image', 'quote'].includes(String(row.block_type)) ? String(row.block_type) : 'paragraph') as PublicNewsBlock['type'],
+      type: (['paragraph', 'heading', 'image', 'quote', 'list'].includes(String(row.block_type)) ? String(row.block_type) : 'paragraph') as PublicNewsBlock['type'],
       content: String(row.content ?? ''),
       image: publicMediaUrl(String(row.image_storage_path ?? '')),
       alt: String(row.image_alt ?? ''),
@@ -1989,7 +2004,7 @@ export async function loadPublicNewsPosts(): Promise<PublicNewsPost[] | null> {
     excerptVi: String(post.excerpt_vi ?? ''),
     body: asArray(post.body_en).map(String),
     bodyVi: asArray(post.body_vi).map(String),
-    contentType: (post.content_type === 'emagazine' ? 'emagazine' : 'news') as PublicNewsPost['contentType'],
+    contentType: (post.content_type === 'emagazine' || post.content_type === 'html' ? post.content_type : 'news') as PublicNewsPost['contentType'],
     byline: String(post.byline ?? ''),
     blocks: grouped.en.length > 0 ? grouped.en : grouped.vi,
     blocksVi: grouped.vi.length > 0 ? grouped.vi : grouped.en,
@@ -2002,6 +2017,7 @@ export async function loadPublicNewsPosts(): Promise<PublicNewsPost[] | null> {
     isFeatured: Boolean(post.is_featured),
     showOnHomepage: Boolean(post.show_on_homepage),
     showOnNewsListing: post.show_on_news_listing == null ? true : Boolean(post.show_on_news_listing),
+    showHtmlHeader: post.show_html_header == null ? true : Boolean(post.show_html_header),
     isPublished: true,
     displayFormat: (post.display_format === 'video' ? 'video' : 'standard') as PublicNewsPost['displayFormat'],
   }
@@ -2027,7 +2043,7 @@ export async function loadAdminNewsPosts(): Promise<AdminNewsPost[]> {
     const grouped = blocksByPost.get(postId) ?? { en: [], vi: [] }
     const block: PublicNewsBlock = {
       id: String(row.id ?? `${postId}-${row.sort_order}`),
-      type: (['paragraph', 'heading', 'image', 'quote'].includes(String(row.block_type)) ? String(row.block_type) : 'paragraph') as PublicNewsBlock['type'],
+      type: (['paragraph', 'heading', 'image', 'quote', 'list'].includes(String(row.block_type)) ? String(row.block_type) : 'paragraph') as PublicNewsBlock['type'],
       content: String(row.content ?? ''),
       image: publicMediaUrl(String(row.image_storage_path ?? '')),
       alt: String(row.image_alt ?? ''),
@@ -2056,7 +2072,7 @@ export async function loadAdminNewsPosts(): Promise<AdminNewsPost[]> {
       excerptVi: String(post.excerpt_vi ?? ''),
       body: asArray(post.body_en).map(String),
       bodyVi: asArray(post.body_vi).map(String),
-      contentType: (post.content_type === 'emagazine' ? 'emagazine' : 'news') as PublicNewsPost['contentType'],
+      contentType: (post.content_type === 'emagazine' || post.content_type === 'html' ? post.content_type : 'news') as PublicNewsPost['contentType'],
       byline: String(post.byline ?? ''),
       blocks: grouped.en.length > 0 ? grouped.en : grouped.vi,
       blocksVi: grouped.vi.length > 0 ? grouped.vi : grouped.en,
@@ -2069,6 +2085,7 @@ export async function loadAdminNewsPosts(): Promise<AdminNewsPost[]> {
       isFeatured: Boolean(post.is_featured),
       showOnHomepage: Boolean(post.show_on_homepage),
       showOnNewsListing: post.show_on_news_listing == null ? true : Boolean(post.show_on_news_listing),
+      showHtmlHeader: post.show_html_header == null ? true : Boolean(post.show_html_header),
       isPublished: String(post.status ?? 'draft') === 'active',
       displayFormat: (post.display_format === 'video' ? 'video' : 'standard') as PublicNewsPost['displayFormat'],
     }
@@ -2083,8 +2100,8 @@ const newsWriteRow = (payload: NewsPostWritePayload) => ({
   image_storage_path: payload.image ?? '/assets/news-instagram-01.jpg',
   title_en: payload.title,
   title_vi: payload.titleVi,
-  kicker_en: payload.kicker ?? (payload.contentType === 'emagazine' ? 'eMagazine' : 'News'),
-  kicker_vi: payload.kickerVi ?? (payload.contentType === 'emagazine' ? 'eMagazine' : 'Tin tức'),
+  kicker_en: payload.kicker ?? (payload.contentType !== 'news' ? 'eMagazine' : 'News'),
+  kicker_vi: payload.kickerVi ?? (payload.contentType !== 'news' ? 'eMagazine' : 'Tin tức'),
   excerpt_en: payload.excerpt ?? '',
   excerpt_vi: payload.excerptVi ?? payload.excerpt ?? '',
   body_en: payload.body ?? [],
@@ -2099,11 +2116,12 @@ const newsWriteRow = (payload: NewsPostWritePayload) => ({
   is_featured: Boolean(payload.isFeatured),
   show_on_homepage: Boolean(payload.showOnHomepage),
   show_on_news_listing: payload.showOnNewsListing !== false,
+  show_html_header: payload.showHtmlHeader !== false,
   display_format: payload.displayFormat ?? 'standard',
 })
 
 const newsPostLegacyFields = 'id,slug,content_type,status,published_at,image_storage_path,title_en,title_vi,kicker_en,kicker_vi,excerpt_en,excerpt_vi,body_en,body_vi,byline'
-const newsPostMetadataFields = `${newsPostLegacyFields},seo_title_en,seo_title_vi,seo_description_en,seo_description_vi,seo_keywords,category_slugs,is_featured,show_on_homepage,show_on_news_listing,display_format`
+const newsPostMetadataFields = `${newsPostLegacyFields},seo_title_en,seo_title_vi,seo_description_en,seo_description_vi,seo_keywords,category_slugs,is_featured,show_on_homepage,show_on_news_listing,show_html_header,display_format`
 
 const loadNewsPostRows = async (admin: boolean) => {
   const client = supabase
@@ -2123,7 +2141,7 @@ export async function upsertNewsPost(payload: NewsPostWritePayload): Promise<{ i
   const fullRow = newsWriteRow(payload)
   let { data, error } = await client.from('news_posts').upsert(fullRow, { onConflict: 'slug' }).select('id,slug').single()
   if (error && /column|schema cache|could not find/i.test(error.message ?? '')) {
-    const { seo_title_en: _seoTitleEn, seo_title_vi: _seoTitleVi, seo_description_en: _seoDescriptionEn, seo_description_vi: _seoDescriptionVi, seo_keywords: _seoKeywords, category_slugs: _categorySlugs, is_featured: _isFeatured, show_on_homepage: _showOnHomepage, show_on_news_listing: _showOnNewsListing, display_format: _displayFormat, ...legacyRow } = fullRow
+    const { seo_title_en: _seoTitleEn, seo_title_vi: _seoTitleVi, seo_description_en: _seoDescriptionEn, seo_description_vi: _seoDescriptionVi, seo_keywords: _seoKeywords, category_slugs: _categorySlugs, is_featured: _isFeatured, show_on_homepage: _showOnHomepage, show_on_news_listing: _showOnNewsListing, show_html_header: _showHtmlHeader, display_format: _displayFormat, ...legacyRow } = fullRow
     const legacyResult = await client.from('news_posts').upsert(legacyRow, { onConflict: 'slug' }).select('id,slug').single()
     data = legacyResult.data
     error = legacyResult.error
@@ -2162,7 +2180,7 @@ export async function upsertNewsPost(payload: NewsPostWritePayload): Promise<{ i
     snapshot: newsWriteRow(payload),
   })
   if (historyError && !/relation .*news_post_history.*does not exist|schema cache/i.test(historyError.message ?? '')) throw historyError
-  publicNewsPromise = null
+  announcePublicNewsPostUpdate()
   return post
 }
 
@@ -2171,7 +2189,7 @@ export async function updateNewsPostListingVisibility(id: string, visible: boole
   if (!client) throw new Error('Supabase chưa được cấu hình.')
   const { error } = await client.from('news_posts').update({ show_on_news_listing: visible }).eq('id', id)
   if (error) throw error
-  publicNewsPromise = null
+  announcePublicNewsPostUpdate()
 }
 
 export async function upsertCreatorProfile(payload: CreatorWritePayload): Promise<{ id: string; slug: string }> {
@@ -2258,12 +2276,20 @@ export async function loadPublicMenuItems(): Promise<PublicMenuItem[] | null> {
 
 export async function loadPublicBanners(): Promise<PublicBanner[] | null> {
   if (!supabase) return null
-  const { data, error } = await supabase.from('site_banners').select('id,name,position_code,sort_order,display_mode,site_media_assets!inner(public_url,is_active)').eq('status', 'published').eq('site_media_assets.is_active', true).order('position_code').order('sort_order')
+  const db = supabase
+  const result = await db.from('site_banners').select('id,name,position_code,sort_order,display_mode,caption_en,caption_vi,site_media_assets!inner(public_url,is_active)').eq('status', 'published').eq('site_media_assets.is_active', true).order('position_code').order('sort_order')
+  let rows = (result.data ?? null) as Array<Record<string, unknown>> | null
+  let error = result.error
+  if (error && (error.message.includes('caption_en') || error.message.includes('caption_vi'))) {
+    const legacy = await db.from('site_banners').select('id,name,position_code,sort_order,display_mode,site_media_assets!inner(public_url,is_active)').eq('status', 'published').eq('site_media_assets.is_active', true).order('position_code').order('sort_order')
+    rows = (legacy.data ?? null) as Array<Record<string, unknown>> | null
+    error = legacy.error
+  }
   if (error) throw error
-  return ((data ?? []) as Array<Record<string, unknown>>).flatMap((row) => {
+  return (rows ?? []).flatMap((row) => {
     const asset = Array.isArray(row.site_media_assets) ? row.site_media_assets[0] as Record<string, unknown> | undefined : row.site_media_assets as Record<string, unknown> | null
     const publicUrl = String(asset?.public_url ?? '')
-    return publicUrl ? [{ id: String(row.id), name: String(row.name ?? ''), positionCode: String(row.position_code ?? ''), publicUrl, sortOrder: Number(row.sort_order ?? 0), displayMode: String(row.display_mode ?? 'desktop-mobile') }] : []
+    return publicUrl ? [{ id: String(row.id), name: String(row.name ?? ''), positionCode: String(row.position_code ?? ''), publicUrl, sortOrder: Number(row.sort_order ?? 0), displayMode: String(row.display_mode ?? 'desktop-mobile'), captionEn: String(row.caption_en ?? ''), captionVi: String(row.caption_vi ?? '') }] : []
   })
 }
 
