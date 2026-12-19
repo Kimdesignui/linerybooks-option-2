@@ -65,6 +65,12 @@ Project đang dùng đã có baseline này; verifier (bộ kiểm tra tự độ
 27. `202612170002_news_html_header_visibility.sql`
    - thêm lựa chọn bật/tắt nhãn loại bài, tiêu đề và mô tả trên trang HTML nhúng;
    - giữ nguyên tiêu đề và mô tả riêng trong metadata để công cụ tìm kiếm tiếp tục đọc khi phần hiển thị bị tắt.
+28. `202612190002_partner_directory_and_private_contracts.sql`
+   - tạo hồ sơ nhà cung cấp và kho hợp đồng riêng tư;
+   - chỉ cấp quyền quản lý nhà cung cấp theo từng tài khoản Super Admin được chỉ định.
+29. `202612190003_account_specific_partner_contract_permission.sql`
+   - cấp cho `pt.thietke@gmail.com` quyền quản lý nhà cung cấp và quyền Đặc biệt để xem hợp đồng;
+   - không thêm quyền mới cho các tài khoản Super Admin khác.
 
 Các file đều dùng `if not exists`, `create or replace` và `on conflict` ở các điểm cần thiết để có thể chạy lại an toàn. Không chọn “Run without RLS”; nếu Supabase hiện cảnh báo, chọn “Run and enable RLS”.
 

@@ -1,6 +1,32 @@
 import { supabase, supabaseConfig } from './supabase'
 import localCreatorImageMap from '../data/creator-image-map.json'
 
+let activeSiteMediaUploads: string[] = []
+
+function publishUploadProgress() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('linery-upload-progress', { detail: { active: activeSiteMediaUploads.length > 0, fileName: activeSiteMediaUploads.at(-1) ?? '', count: activeSiteMediaUploads.length } }))
+}
+
+export async function uploadAdminStorageFile(storagePath: string, file: File, contentType = file.type, showProgress = true, bucket = 'site-media', announceComplete = true) {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  if (showProgress) { activeSiteMediaUploads.push(file.name); publishUploadProgress() }
+  const startedAt = Date.now()
+  try {
+    const result = await supabase.storage.from(bucket).upload(storagePath, file, { contentType, upsert: false })
+    if (!result.error && announceComplete && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('linery:upload-complete', { detail: { fileName: file.name } }))
+    return result
+  } finally {
+    if (showProgress) {
+      const remaining = 550 - (Date.now() - startedAt)
+      if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining))
+      const index = activeSiteMediaUploads.lastIndexOf(file.name)
+      if (index >= 0) activeSiteMediaUploads.splice(index, 1)
+      publishUploadProgress()
+    }
+  }
+}
+
 export type SupabaseCatalogSnapshot = {
   books: number
   creators: number
@@ -57,6 +83,9 @@ export type PublicCreatorProfile = {
   awards: string[]
   academicTitle: string[]
   bio: string
+  awardsVi?: string[]
+  academicTitleVi?: string[]
+  bioVi?: string
 }
 
 export type PublicNewsPost = {
@@ -144,6 +173,9 @@ export type CreatorWritePayload = {
   awards?: string
   academicTitle?: string
   bioHtml?: string
+  awardsVi?: string
+  academicTitleVi?: string
+  bioHtmlVi?: string
   isActive?: boolean
 }
 
@@ -240,9 +272,13 @@ export type AdminCreatorRow = {
   bookCount: number
   status: 'Đang hoạt động' | 'Tạm ẩn'
   image: string
+  images?: string[]
   bio: string
   awards?: string
   academicTitle?: string
+  awardsVi?: string
+  academicTitleVi?: string
+  bioVi?: string
   birthYear?: number | null
   deathYear?: number | null
 }
@@ -514,6 +550,9 @@ export type AdminRoleKey = 'super_admin' | 'system_admin' | 'sales_staff' | 'edi
 export type AdminUserRow = { userId: string; username: string; email: string; role: AdminRoleKey; roleName: string; createdAt: string }
 export type AdminRoleRow = { roleKey: AdminRoleKey; name: string; description: string; sortOrder: number }
 export type AdminPermissionRow = { roleKey: AdminRoleKey; roleName: string; permissionKey: string; permissionName: string; groupName: string; description: string; sortOrder: number }
+export type AdminPartnerType = 'publisher' | 'distributor' | 'other'
+export type AdminPartnerRow = { id: string; name: string; slug: string; partnerType: AdminPartnerType; address: string; hotline: string; email: string; contactName: string; contactPhone: string; logoPath: string; logoUrl: string; isActive: boolean; createdAt: string }
+export type AdminPartnerContractRow = { id: string; partnerId: string; fileName: string; storagePath: string; mimeType: string; sizeBytes: number; createdAt: string }
 export type AdminAccess = { roleKey: AdminRoleKey; roleName: string; permissions: string[] }
 export type AdminMediaAssetRow = { id: string; storagePath: string; publicUrl: string; fileName: string; mimeType: string; sizeBytes: number; altText: string; assetType: string; isActive: boolean; createdAt: string; sourceLabel?: string; canManage?: boolean }
 export type AdminStoreLocationRow = { id: string; code: string; name: string; locationType: string; address: string; city: string; sortOrder: number; isActive: boolean }
@@ -532,6 +571,87 @@ const mapAdminTaxonomyRow = (row: Record<string, unknown>): AdminTaxonomyRow => 
   sortOrder: Number(row.sort_order ?? 0),
   isActive: Boolean(row.is_active),
 })
+
+const mapAdminPartnerRow = (row: Record<string, unknown>): AdminPartnerRow => {
+  const logoPath = String(row.logo_path ?? '')
+  return {
+    id: String(row.id ?? ''), name: String(row.name ?? ''), slug: String(row.slug ?? ''),
+    partnerType: String(row.partner_type ?? 'publisher') as AdminPartnerType,
+    address: String(row.address ?? ''), hotline: String(row.hotline ?? ''), email: String(row.email ?? ''),
+    contactName: String(row.contact_name ?? ''), contactPhone: String(row.contact_phone ?? ''),
+    logoPath, logoUrl: logoPath && supabase ? supabase.storage.from('site-media').getPublicUrl(logoPath).data.publicUrl : '',
+    isActive: Boolean(row.is_active), createdAt: String(row.created_at ?? ''),
+  }
+}
+
+export async function loadAdminPartners(): Promise<AdminPartnerRow[]> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.from('partners').select('*').order('name', { ascending: true })
+  if (error) throw error
+  return ((data ?? []) as Array<Record<string, unknown>>).map(mapAdminPartnerRow)
+}
+
+export async function loadAdminPartner(id: string): Promise<AdminPartnerRow | null> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.from('partners').select('*').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data ? mapAdminPartnerRow(data as Record<string, unknown>) : null
+}
+
+export async function saveAdminPartner(input: Omit<AdminPartnerRow, 'logoUrl' | 'createdAt'>): Promise<AdminPartnerRow> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.from('partners').upsert({
+    id: input.id || undefined, name: input.name, slug: input.slug, partner_type: input.partnerType,
+    address: input.address, hotline: input.hotline, email: input.email, contact_name: input.contactName,
+    contact_phone: input.contactPhone, logo_path: input.logoPath, is_active: input.isActive,
+  }, { onConflict: 'id' }).select('*').single()
+  if (error) throw error
+  return mapAdminPartnerRow(data as Record<string, unknown>)
+}
+
+export async function uploadAdminPartnerLogo(partnerId: string, file: File): Promise<string> {
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
+  const storagePath = `partners/${partnerId}/logo/${crypto.randomUUID()}-${safeName}`
+  const { error } = await uploadAdminStorageFile(storagePath, file)
+  if (error) throw error
+  return storagePath
+}
+
+export async function loadAdminPartnerContracts(partnerId: string): Promise<AdminPartnerContractRow[]> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.from('partner_contracts').select('id,partner_id,file_name,storage_path,mime_type,size_bytes,created_at').eq('partner_id', partnerId).order('created_at', { ascending: false })
+  if (error) throw error
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.id), partnerId: String(row.partner_id), fileName: String(row.file_name), storagePath: String(row.storage_path), mimeType: String(row.mime_type), sizeBytes: Number(row.size_bytes ?? 0), createdAt: String(row.created_at ?? '') }))
+}
+
+export async function uploadAdminPartnerContract(partnerId: string, file: File): Promise<void> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
+  const storagePath = `${partnerId}/${crypto.randomUUID()}-${safeName}`
+  const { error } = await uploadAdminStorageFile(storagePath, file, file.type, true, 'partner-contracts', false)
+  if (error) throw error
+  const { error: insertError } = await supabase.from('partner_contracts').insert({ partner_id: partnerId, file_name: file.name, storage_path: storagePath, mime_type: file.type || 'application/octet-stream', size_bytes: file.size })
+  if (insertError) {
+    await supabase.storage.from('partner-contracts').remove([storagePath])
+    throw insertError
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('linery:upload-complete', { detail: { fileName: file.name } }))
+}
+
+export async function createAdminPartnerContractUrl(storagePath: string): Promise<string> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { data, error } = await supabase.storage.from('partner-contracts').createSignedUrl(storagePath, 90)
+  if (error) throw error
+  return data.signedUrl
+}
+
+export async function deleteAdminPartnerContract(contract: AdminPartnerContractRow): Promise<void> {
+  if (!supabase) throw new Error('Supabase chưa được cấu hình.')
+  const { error } = await supabase.from('partner_contracts').delete().eq('id', contract.id)
+  if (error) throw error
+  const { error: storageError } = await supabase.storage.from('partner-contracts').remove([contract.storagePath])
+  if (storageError) throw storageError
+}
 
 export async function loadAdminTaxonomy(kinds?: AdminTaxonomyKind[]): Promise<AdminTaxonomyRow[]> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
@@ -981,7 +1101,7 @@ export async function createAdminMediaAsset(file: File, assetType: string, altTe
   const baseName = requestedParts.join('.').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, (letter) => letter === 'Đ' ? 'D' : 'd').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 100) || 'media'
   const safeName = `${baseName}${extension ? `.${extension.toLowerCase().replace(/[^a-z0-9]/g, '')}` : ''}`
   const storagePath = `media/${crypto.randomUUID()}-${safeName}`
-  const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: file.type, upsert: false })
+  const upload = await uploadAdminStorageFile(storagePath, file)
   if (upload.error) throw upload.error
   const publicUrl = supabase.storage.from('site-media').getPublicUrl(storagePath).data.publicUrl
   const { data, error } = await supabase.from('site_media_assets').insert({ storage_path: storagePath, public_url: publicUrl, file_name: safeName, mime_type: file.type, size_bytes: file.size, alt_text: altText.trim() || null, asset_type: assetType.trim() || 'other', is_active: true }).select('id,storage_path,public_url,file_name,mime_type,size_bytes,alt_text,asset_type,is_active,created_at').single()
@@ -1158,10 +1278,11 @@ export async function loadAdminCreators(): Promise<AdminCreatorRow[]> {
     const creatorId = String(row.creator_id)
     bookCountMap.set(creatorId, (bookCountMap.get(creatorId) ?? 0) + 1)
   }
-  const imageMap = new Map<string, string>()
+  const imageMap = new Map<string, string[]>()
   for (const row of (images.data ?? []) as Array<Record<string, unknown>>) {
     const creatorId = String(row.creator_id)
-    if (!imageMap.has(creatorId)) imageMap.set(creatorId, publicMediaUrl(String(row.storage_path ?? '')))
+    const current = imageMap.get(creatorId) ?? []
+    imageMap.set(creatorId, [...current, publicMediaUrl(String(row.storage_path ?? ''))])
   }
   return ((creators.data ?? []) as Array<Record<string, unknown>>).map((row) => {
     const id = String(row.id)
@@ -1172,10 +1293,14 @@ export async function loadAdminCreators(): Promise<AdminCreatorRow[]> {
       roles: [...new Set(roleMap.get(id) ?? [])],
       bookCount: bookCountMap.get(id) ?? 0,
       status: row.is_active === false ? 'Tạm ẩn' : 'Đang hoạt động',
-      image: imageMap.get(id) || '/assets/author-avatar-placeholder.png',
+      image: imageMap.get(id)?.[0] || '/assets/author-avatar-placeholder.png',
+      images: imageMap.get(id) ?? [],
       bio: String(row.bio_html ?? ''),
       awards: String(row.awards ?? ''),
       academicTitle: String(row.academic_title ?? ''),
+      awardsVi: String(row.awards_vi ?? ''),
+      academicTitleVi: String(row.academic_title_vi ?? ''),
+      bioVi: String(row.bio_html_vi ?? ''),
       birthYear: row.birth_year == null ? null : Number(row.birth_year),
       deathYear: row.death_year == null ? null : Number(row.death_year),
     }
@@ -1398,7 +1523,7 @@ export async function updateAdminAvatar(file: File): Promise<string> {
   if (!user) throw new Error('Vui lòng đăng nhập lại để cập nhật ảnh.')
   const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
   const storagePath = `admin-avatars/${user.id}-${crypto.randomUUID()}.${extension}`
-  const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: file.type, upsert: false })
+  const upload = await uploadAdminStorageFile(storagePath, file)
   if (upload.error) throw upload.error
   const publicUrl = supabase.storage.from('site-media').getPublicUrl(storagePath).data.publicUrl
   const { error } = await supabase.auth.updateUser({ data: { avatar_url: publicUrl } })
@@ -1472,7 +1597,7 @@ export async function createAdminBook(input: AdminBookInput, coverAssets: AdminB
       if (!(/image\/(png|jpe?g|webp)/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))) throw new Error(`Ảnh bìa "${file.name}" phải là PNG, JPG, JPEG hoặc WebP.`)
       const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-') || 'cover'
       const storagePath = `books/${crypto.randomUUID()}-${safeName}`
-      const { error } = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: bookCoverContentType(file), upsert: false })
+      const { error } = await uploadAdminStorageFile(storagePath, file, bookCoverContentType(file), false)
       if (error) throw bookSaveError(`Không tải được ảnh bìa "${file.name}" lên Storage`, error)
       coverPaths.push(storagePath)
       uploadedPaths.push(storagePath)
@@ -1604,7 +1729,7 @@ export async function updateAdminBook(id: string, input: AdminBookInput, coverAs
       if (!(/image\/(png|jpe?g|webp)/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name))) throw new Error(`Ảnh bìa "${file.name}" phải là PNG, JPG, JPEG hoặc WebP.`)
       const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-') || 'cover'
       const storagePath = `books/${crypto.randomUUID()}-${safeName}`
-      const upload = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: bookCoverContentType(file), upsert: false })
+      const upload = await uploadAdminStorageFile(storagePath, file, bookCoverContentType(file), false)
       if (upload.error) throw bookSaveError(`Không tải được ảnh bìa "${file.name}" lên Storage`, upload.error)
       uploadedPaths.push(storagePath)
       coverPaths.push(storagePath)
@@ -1954,6 +2079,9 @@ export async function loadPublicCreatorProfiles(): Promise<PublicCreatorProfile[
       awards: parseTextList(creator.awards),
       academicTitle: parseTextList(creator.academic_title),
       bio: String(creator.bio_html ?? '').trim(),
+      awardsVi: parseTextList(creator.awards_vi),
+      academicTitleVi: parseTextList(creator.academic_title_vi),
+      bioVi: String(creator.bio_html_vi ?? '').trim(),
     }
     }).filter((creator) => creator.name)
   })()
@@ -2202,6 +2330,9 @@ export async function upsertCreatorProfile(payload: CreatorWritePayload): Promis
     death_year: payload.deathYear ?? null,
     awards: payload.awards?.trim() || null,
     bio_html: payload.bioHtml?.trim() || null,
+    awards_vi: payload.awardsVi?.trim() || null,
+    academic_title_vi: payload.academicTitleVi?.trim() || null,
+    bio_html_vi: payload.bioHtmlVi?.trim() || null,
     is_active: payload.isActive ?? true,
   }
   const withAcademicTitle = await client.from('creators').upsert({
@@ -2227,16 +2358,16 @@ export async function upsertCreatorProfile(payload: CreatorWritePayload): Promis
   return data as { id: string; slug: string }
 }
 
-export async function saveAdminCreatorImages(creatorId: string, files: File[]): Promise<void> {
+export async function saveAdminCreatorImages(creatorId: string, files: File[], startSortOrder = 0): Promise<void> {
   if (!supabase) throw new Error('Supabase chưa được cấu hình.')
   if (!creatorId || !files.length) return
   const uploadedRows: Array<{ creator_id: string; storage_path: string; sort_order: number; is_primary: boolean }> = []
   for (const [index, file] of files.entries()) {
     const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
     const storagePath = `creators/${creatorId}/${crypto.randomUUID()}-${safeName}`
-    const { error } = await supabase.storage.from('site-media').upload(storagePath, file, { contentType: file.type, upsert: false })
+    const { error } = await uploadAdminStorageFile(storagePath, file)
     if (error) throw error
-    uploadedRows.push({ creator_id: creatorId, storage_path: storagePath, sort_order: index, is_primary: index === 0 })
+    uploadedRows.push({ creator_id: creatorId, storage_path: storagePath, sort_order: startSortOrder + index, is_primary: startSortOrder === 0 && index === 0 })
   }
   const { error } = await supabase.from('creator_images').insert(uploadedRows)
   if (error) throw error
